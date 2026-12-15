@@ -87,6 +87,7 @@ Everything the app makes lives under `%APPDATA%\Voice Cloning Workbench\`:
 | `workspace\recordings\` | Your takes, as 24 kHz mono WAV files |
 | `workspace\voices\<name>\` | One folder per trained voice: `profile.json`, the joined reference audio, and the model's voice profile |
 | `workspace\samples\` | Everything the Test Voice tab has spoken |
+| `settings.ini` | Your choices: model, device, record length, licence agreements, theme, and the window's last position and size |
 | `voiceCloningWorkbench.log` | The app's log; failures point here |
 | `console.log` | Output from the model libraries when started with `runApp.cmd` |
 

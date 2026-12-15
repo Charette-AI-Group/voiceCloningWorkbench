@@ -27,6 +27,8 @@ Everything is kept under `%APPDATA%\Voice Cloning Workbench\workspace\`: recordi
 `recordings`, trained voices in `voices`, and everything the app has spoken in `samples`.
 Paste `%APPDATA%\Voice Cloning Workbench` into the File Explorer address bar to open the folder.
 
+The app remembers your choices between sessions, and reopens its window where you last closed it, at the same size, maximized if it was. If that was on a monitor that is no longer connected, it opens on one that is.
+
 ## When something goes wrong
 
 Failures open a message box that says what happened and what to do. If a message mentions the
@@ -39,5 +41,6 @@ log file, it is `%APPDATA%\Voice Cloning Workbench\voiceCloningWorkbench.log`.
 | The meter label says **Too Loud - Move Back** | Move away from the microphone or lower its input level; distorted takes make a distorted voice. |
 | The GPU is greyed out | PyTorch was installed without CUDA. See [Getting started](getting-started.md). |
 | "The GPU ran out of memory" | Close other programs that use the GPU (games, other AI tools), or choose the CPU. |
+| The window opens in an awkward place or size | Move or resize it and close the app; it reopens that way. To go back to the default, close the app and delete the `[window]` section from `%APPDATA%\Voice Cloning Workbench\settings.ini`. |
 | The first Train or Speak takes minutes | The model is downloading (1.4 to 3 GB). It happens once. |
 | The cloned voice sounds unlike you | Record more, in a quiet room, with natural expression, and train again. See the tips in [Record your voice](record-your-voice.md). |

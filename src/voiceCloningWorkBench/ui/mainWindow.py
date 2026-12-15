@@ -15,7 +15,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QMainWindow, QMessageBox
 
 from voiceCloningWorkBench import appConfig
-from voiceCloningWorkBench.services import themeService
+from voiceCloningWorkBench.services import themeService, windowStateService
 from voiceCloningWorkBench.services.cloning.voiceCloningService import VoiceCloningService
 from voiceCloningWorkBench.services.cloning.voiceJobWorker import VoiceJobController
 from voiceCloningWorkBench.services.cloning.voiceLibraryService import VoiceLibrary
@@ -39,6 +39,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle(appConfig.windowTitle)
         self.resize(appConfig.defaultWindowWidth, appConfig.defaultWindowHeight)
+        self.restoreWindowGeometry()
         self.manualWorker: ManualWorker | None = None
         # Set when closing could not stop a voice job; main() then exits hard.
         self.jobStillRunning = False
@@ -47,6 +48,17 @@ class MainWindow(QMainWindow):
         self.buildWorkbench()
         self.modelView.startDetection()
         self.showStatus("Ready")
+
+    def restoreWindowGeometry(self) -> None:
+        """Reopen where the window was last closed; the default size the first time.
+
+        Must run before show(), so a maximized window opens maximized rather
+        than flashing at its normal size first. Data Qt cannot read leaves the
+        default size in place.
+        """
+        geometry = windowStateService.loadWindowGeometry()
+        if geometry is not None:
+            self.restoreGeometry(geometry)
 
     def buildWorkbench(self) -> None:
         """The four steps, one tab each, in the order they are done."""
@@ -223,6 +235,8 @@ class MainWindow(QMainWindow):
         if self.jobController.isBusy() and not self.confirmQuitDuringJob():
             event.ignore()
             return
+        # Only once the close is certain: a cancelled quit is not a last position.
+        windowStateService.saveWindowGeometry(self.saveGeometry())
         if self.recorder.isRecording():
             # Keeps what was said so far rather than dropping it.
             self.recorder.stop()

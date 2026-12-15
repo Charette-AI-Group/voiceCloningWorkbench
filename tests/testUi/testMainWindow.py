@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeySequence
+from PySide6.QtCore import QByteArray, QRect, QSize, Qt
+from PySide6.QtGui import QGuiApplication, QKeySequence
 
 from voiceCloningWorkBench import appConfig
-from voiceCloningWorkBench.services import themeService
+from voiceCloningWorkBench.services import themeService, windowStateService
 from voiceCloningWorkBench.ui.mainWindow import MainWindow
 
 
@@ -221,3 +221,74 @@ def testTheCheckRunsOffTheInterfaceThread(qtbot, monkeypatch) -> None:
     mainWindow.manualWorker.wait(5000)
     qtbot.waitUntil(lambda: mainWindow.manualWorker is None, timeout=5000)
     assert mainWindow.manualAction.isEnabled()
+
+
+def testTheWindowReopensWhereItWasClosed(qtbot) -> None:
+    first = MainWindow()
+    qtbot.addWidget(first)
+    first.show()
+    qtbot.waitExposed(first)
+    first.setGeometry(QRect(160, 140, 900, 640))
+    qtbot.waitUntil(lambda: first.geometry().size() == QSize(900, 640))
+    expected = first.geometry()
+    first.close()
+
+    second = MainWindow()
+    qtbot.addWidget(second)
+    second.show()
+    qtbot.waitExposed(second)
+
+    assert second.geometry() == expected
+
+
+def testAMaximizedWindowReopensMaximized(qtbot) -> None:
+    first = MainWindow()
+    qtbot.addWidget(first)
+    first.showMaximized()
+    qtbot.waitUntil(first.isMaximized)
+    first.close()
+
+    second = MainWindow()
+    qtbot.addWidget(second)
+
+    # Before show(), so it opens maximized instead of flashing at normal size.
+    assert second.windowState() & Qt.WindowState.WindowMaximized
+
+
+def testAWindowLeftOnAMissingMonitorComesBackOnScreen(qtbot) -> None:
+    """Closing on a second monitor and unplugging it must not lose the window."""
+    lost = MainWindow()
+    qtbot.addWidget(lost)
+    lost.setGeometry(QRect(-30000, -30000, 900, 640))
+    windowStateService.saveWindowGeometry(lost.saveGeometry())
+
+    second = MainWindow()
+    qtbot.addWidget(second)
+    second.show()
+    qtbot.waitExposed(second)
+
+    screens = [screen.availableGeometry() for screen in QGuiApplication.screens()]
+    assert any(area.contains(second.geometry().topLeft()) for area in screens)
+
+
+def testUnreadableGeometryFallsBackToTheDefaultSize(qtbot) -> None:
+    windowStateService.saveWindowGeometry(QByteArray(b"not a window geometry"))
+
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+
+    assert mainWindow.size() == QSize(appConfig.defaultWindowWidth, appConfig.defaultWindowHeight)
+
+
+def testACancelledQuitDoesNotSaveThePosition(qtbot, monkeypatch) -> None:
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+    mainWindow.show()
+    monkeypatch.setattr(mainWindow.jobController, "isBusy", lambda: True)
+    monkeypatch.setattr(mainWindow, "confirmQuitDuringJob", lambda: False)
+
+    mainWindow.close()
+
+    assert mainWindow.isVisible()
+    assert windowStateService.loadWindowGeometry() is None
+    monkeypatch.undo()  # so the window can close when the test ends
