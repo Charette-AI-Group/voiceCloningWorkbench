@@ -1,32 +1,43 @@
 # Voice Cloning Workbench — user manual
 
-**Replace this page.** It ships with the template so that **Help > User Manual** opens
-something real from the first run instead of failing, and so there is an obvious place for the
-manual to go. `appConfig.manualPath` points here.
-
-## Publishing it
-
-Left as it is, the menu item opens this file from the checkout and makes no network request.
-Once the manual is pushed somewhere that renders markdown — GitHub renders the screenshots that
-a local `.md` opened in a text editor cannot — set `manualUrl` in `appConfig.py`:
-
-```python
-manualUrl = f"{repoUrl}/blob/main/docs/manual/README.md"
-```
-
-The published copy then becomes the preferred one, with this file as the offline fallback. The
-app checks whether the published copy actually answers before sending anyone to it, off the
-interface thread, so a machine with no signal gets the local copy rather than a browser error.
-
-## A shape that works
-
-One page per task, in the order somebody meets them, with an index here. Written for the person
-using the app, not the person maintaining it.
+Voice Cloning Workbench makes a copy of your voice with an AI model and lets you hear it say
+anything you type. You work through four tabs, left to right:
 
 | # | Page | What it covers |
 |---|------|----------------|
-| 1 | `getting-started.md` | Installing and first run |
-| 2 | `<your-first-task>.md` | The thing the app is actually for |
+| 0 | [Getting started](getting-started.md) | Installing PyTorch and a voice model |
+| 1 | [Record your voice](record-your-voice.md) | Recording takes for a set length of time |
+| 2 | [Choose a model](choose-a-model.md) | Picking an AI model, and the GPU or CPU to run it on |
+| 3 | [Train your voice](train-your-voice.md) | Turning your recordings into a voice |
+| 4 | [Test your voice](test-your-voice.md) | Typing text and hearing it in your voice |
 
-Screenshots live beside the pages. Keep them current: a screenshot of an older layout is worse
-than no screenshot, because it is believed.
+Only clone your own voice, or the voice of someone who has agreed to it.
+
+## The short version
+
+1. On **1. Record Voice**, set **Record For** to 2 minutes, press **Record**, and read the text on
+   screen aloud.
+2. On **2. Choose Model**, choose **Coqui XTTS-v2**, tick the licence agreement, and choose the GPU.
+3. On **3. Train Voice**, give the voice a name and press **Train Voice**.
+4. On **4. Test Voice**, type something and press **Speak** (or Ctrl+Enter).
+
+## Where your files are
+
+Everything is kept under `%APPDATA%\Voice Cloning Workbench\workspace\`: recordings in
+`recordings`, trained voices in `voices`, and everything the app has spoken in `samples`.
+Paste `%APPDATA%\Voice Cloning Workbench` into the File Explorer address bar to open the folder.
+
+## When something goes wrong
+
+Failures open a message box that says what happened and what to do. If a message mentions the
+log file, it is `%APPDATA%\Voice Cloning Workbench\voiceCloningWorkbench.log`.
+
+| Problem | What to do |
+|---------|------------|
+| "No microphone found" | Plug one in and press **Refresh** on the Record Voice tab. In Windows, check **Settings > Privacy & security > Microphone** allows desktop apps. |
+| The level meter stays empty | The wrong microphone is chosen, or it is muted. |
+| The meter label says **Too Loud - Move Back** | Move away from the microphone or lower its input level; distorted takes make a distorted voice. |
+| The GPU is greyed out | PyTorch was installed without CUDA. See [Getting started](getting-started.md). |
+| "The GPU ran out of memory" | Close other programs that use the GPU (games, other AI tools), or choose the CPU. |
+| The first Train or Speak takes minutes | The model is downloading (1.4 to 3 GB). It happens once. |
+| The cloned voice sounds unlike you | Record more, in a quiet room, with natural expression, and train again. See the tips in [Record your voice](record-your-voice.md). |

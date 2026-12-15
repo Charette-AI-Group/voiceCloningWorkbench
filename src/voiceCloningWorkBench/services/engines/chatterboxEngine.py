@@ -1,0 +1,119 @@
+"""Resemble AI Chatterbox, multilingual edition."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from voiceCloningWorkBench.models.engineInfo import EngineInfo
+from voiceCloningWorkBench.models.voiceProfile import VoiceProfile
+from voiceCloningWorkBench.services.cloning.jobContext import JobContext
+from voiceCloningWorkBench.services.engines.voiceEngine import VoiceEngine, splitIntoChunks
+
+conditionalsFileName = "chatterboxConditionals.pt"
+
+chatterboxInfo = EngineInfo(
+    engineId="chatterbox-multilingual",
+    displayName="Chatterbox Multilingual (Resemble AI)",
+    summary=(
+        "Natural, expressive speech in 23 languages from a 10-second sample. Openly "
+        "licensed. Everything it says carries an inaudible watermark marking it as "
+        "AI-generated."
+    ),
+    languages=(
+        ("en", "English"),
+        ("fr", "French"),
+        ("es", "Spanish"),
+        ("de", "German"),
+        ("it", "Italian"),
+        ("pt", "Portuguese"),
+        ("nl", "Dutch"),
+        ("da", "Danish"),
+        ("sv", "Swedish"),
+        ("no", "Norwegian"),
+        ("fi", "Finnish"),
+        ("pl", "Polish"),
+        ("ru", "Russian"),
+        ("el", "Greek"),
+        ("tr", "Turkish"),
+        ("ar", "Arabic"),
+        ("he", "Hebrew"),
+        ("hi", "Hindi"),
+        ("ms", "Malay"),
+        ("sw", "Swahili"),
+        ("zh", "Chinese"),
+        ("ja", "Japanese"),
+        ("ko", "Korean"),
+    ),
+    defaultLanguage="en",
+    minSeconds=5,
+    recommendedSeconds=15,
+    referenceNote=(
+        "Uses only the first 10 seconds of speech, so put your clearest take first."
+    ),
+    licenseName="MIT",
+    licenseUrl="https://github.com/resemble-ai/chatterbox/blob/master/LICENSE",
+    requiresLicenseAgreement=False,
+    modules=("torch", "chatterbox"),
+    installCommand="pip install chatterbox-tts",
+    downloadNote="The model is about 3 GB and downloads on first use.",
+    installNote=(
+        "Chatterbox and F5-TTS need different versions of the same library, so "
+        "install only one of the two in this environment."
+    ),
+)
+
+
+class ChatterboxEngine(VoiceEngine):
+    info = chatterboxInfo
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.model: Any = None
+
+    def loadModel(self, device: str, context: JobContext) -> None:
+        from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+
+        self.model = ChatterboxMultilingualTTS.from_pretrained(device=device)
+
+    def releaseModel(self) -> None:
+        self.model = None
+
+    def buildVoice(
+        self,
+        takes: list[Path],
+        reference: Path,
+        profileDir: Path,
+        language: str,
+        context: JobContext,
+    ) -> dict[str, str]:
+        context.report("Learning your voice from the first 10 seconds of speech...")
+        self.model.prepare_conditionals(str(reference))
+        self.model.conds.save(profileDir / conditionalsFileName)
+        return {"conditionalsFile": conditionalsFileName}
+
+    def synthesize(
+        self,
+        profile: VoiceProfile,
+        text: str,
+        language: str,
+        outputPath: Path,
+        context: JobContext,
+    ) -> None:
+        import soundfile
+        import torch
+        from chatterbox.mtl_tts import Conditionals
+
+        self.model.conds = Conditionals.load(
+            profile.folder / profile.engineData["conditionalsFile"],
+            map_location="cpu",
+        ).to(self.device)
+        chunks = splitIntoChunks(text)
+        pieces = []
+        for index, chunk in enumerate(chunks, start=1):
+            context.checkCancelled()
+            percent = (index - 1) * 100 // len(chunks)
+            context.report(f"Speaking part {index} of {len(chunks)}...", percent)
+            pieces.append(self.model.generate(chunk, language_id=language))
+        audio = torch.cat(pieces, dim=-1).squeeze(0).numpy()
+        soundfile.write(str(outputPath), audio, self.model.sr)

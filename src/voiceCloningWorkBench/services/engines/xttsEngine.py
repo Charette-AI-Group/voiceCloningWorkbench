@@ -1,0 +1,186 @@
+"""Coqui XTTS-v2, through the maintained coqui-tts package."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Any
+
+from voiceCloningWorkBench.models.engineInfo import EngineInfo
+from voiceCloningWorkBench.models.voiceProfile import VoiceProfile
+from voiceCloningWorkBench.services.cloning.jobContext import JobContext
+from voiceCloningWorkBench.services.engines.voiceEngine import (
+    VoiceEngine,
+    installedVersion,
+    splitIntoChunks,
+)
+
+modelName = "tts_models/multilingual/multi-dataset/xtts_v2"
+# coqui-tts 0.28 was released against transformers 5.18-5.20. Later releases
+# renamed the generation cache argument, and speaking crashes on the first word.
+transformersRange = ">=5.18,<5.21"
+firstBrokenTransformers = (5, 21)
+outputSampleRate = 24000
+# The rate XTTS computes speaker conditioning at.
+conditioningSampleRate = 22050
+maxSecondsPerTake = 60
+conditioningFileName = "xttsConditioning.pt"
+
+xttsInfo = EngineInfo(
+    engineId="xtts-v2",
+    displayName="Coqui XTTS-v2",
+    summary=(
+        "Clones a voice from as little as 6 seconds and speaks 17 languages. Every "
+        "selected take contributes to the voice, so several minutes of varied speech "
+        "give the most faithful result."
+    ),
+    languages=(
+        ("en", "English"),
+        ("fr", "French"),
+        ("es", "Spanish"),
+        ("de", "German"),
+        ("it", "Italian"),
+        ("pt", "Portuguese"),
+        ("pl", "Polish"),
+        ("tr", "Turkish"),
+        ("ru", "Russian"),
+        ("nl", "Dutch"),
+        ("cs", "Czech"),
+        ("ar", "Arabic"),
+        ("zh-cn", "Chinese"),
+        ("hu", "Hungarian"),
+        ("ko", "Korean"),
+        ("ja", "Japanese"),
+        ("hi", "Hindi"),
+    ),
+    defaultLanguage="en",
+    minSeconds=6,
+    recommendedSeconds=60,
+    referenceNote="Uses up to 60 seconds of each selected take.",
+    licenseName="Coqui Public Model License (non-commercial use only)",
+    licenseUrl="https://coqui.ai/cpml",
+    requiresLicenseAgreement=True,
+    # coqui-tts will not even import without torchcodec on PyTorch 2.9 and
+    # later, although this adapter never asks it to decode anything; and
+    # 0.28 imports six without declaring it.
+    modules=("torch", "torchcodec", "six", "TTS"),
+    installCommand=f'pip install "coqui-tts[codec]" six "transformers{transformersRange}"',
+    downloadNote="The model is about 1.9 GB and downloads on first use.",
+)
+
+
+def loadTake(path: Path) -> Any:
+    """A take as a mono float tensor of shape (1, samples) at the conditioning rate."""
+    import soundfile
+    import torch
+    import torchaudio
+
+    data, rate = soundfile.read(str(path), dtype="float32", always_2d=True)
+    audio = torch.from_numpy(data.T.copy()).mean(dim=0, keepdim=True)
+    if rate != conditioningSampleRate:
+        audio = torchaudio.functional.resample(audio, rate, conditioningSampleRate)
+    return audio.clamp(-1.0, 1.0)
+
+
+class XttsEngine(VoiceEngine):
+    info = xttsInfo
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.model: Any = None
+
+    def loadModel(self, device: str, context: JobContext) -> None:
+        # coqui-tts asks for the licence on the console, which a windowed app
+        # does not have. The cloning service only gets here once the user has
+        # ticked the agreement on the Model tab.
+        os.environ["COQUI_TOS_AGREED"] = "1"
+        from TTS.api import TTS
+
+        tts = TTS(modelName, progress_bar=False).to(device)
+        self.model = tts.synthesizer.tts_model
+
+    def releaseModel(self) -> None:
+        self.model = None
+
+    def setupProblem(self) -> str | None:
+        version = installedVersion("transformers")
+        if version is None or version < firstBrokenTransformers:
+            return None
+        shown = ".".join(str(number) for number in version)
+        return (
+            f"{self.info.displayName} cannot speak with transformers {shown}, which changed "
+            "something it relies on. In a terminal, in the project folder with the "
+            f'environment activated, run:\n\npip install "transformers{transformersRange}"\n\n'
+            "Then restart the app."
+        )
+
+    def buildVoice(
+        self,
+        takes: list[Path],
+        reference: Path,
+        profileDir: Path,
+        language: str,
+        context: JobContext,
+    ) -> dict[str, str]:
+        import torch
+
+        context.report("Learning your voice from each take...")
+        # What Xtts.get_conditioning_latents does, minus its file loading:
+        # that goes through torchaudio.load, which since torchaudio 2.9 needs
+        # torchcodec and FFmpeg's DLLs just to read a WAV. The settings are the
+        # ones the XTTS authors use in their own demo for longer samples.
+        rate = conditioningSampleRate
+        with torch.inference_mode():
+            audios = [
+                loadTake(path)[:, : rate * maxSecondsPerTake].to(self.model.device)
+                for path in takes
+            ]
+            speakerEmbedding = torch.stack(
+                [self.model.get_speaker_embedding(audio, rate) for audio in audios]
+            ).mean(dim=0)
+            gptCondLatent = self.model.get_gpt_cond_latents(
+                torch.cat(audios, dim=-1), rate, length=30, chunk_length=4
+            )
+        torch.save(
+            {
+                "gptCondLatent": gptCondLatent.cpu(),
+                "speakerEmbedding": speakerEmbedding.cpu(),
+            },
+            profileDir / conditioningFileName,
+        )
+        return {"conditioningFile": conditioningFileName}
+
+    def synthesize(
+        self,
+        profile: VoiceProfile,
+        text: str,
+        language: str,
+        outputPath: Path,
+        context: JobContext,
+    ) -> None:
+        import numpy
+        import soundfile
+        import torch
+
+        conditioning = torch.load(
+            profile.folder / profile.engineData["conditioningFile"],
+            map_location="cpu",
+            weights_only=True,
+        )
+        # Split here rather than with enable_text_splitting, which needs spaCy
+        # and its language models just to find the ends of sentences.
+        limit = self.model.tokenizer.char_limits.get(language.split("-")[0], 250)
+        chunks = splitIntoChunks(text, limit)
+        pieces = []
+        for index, chunk in enumerate(chunks, start=1):
+            context.checkCancelled()
+            percent = (index - 1) * 100 // len(chunks)
+            context.report(f"Speaking part {index} of {len(chunks)}...", percent)
+            result = self.model.inference(
+                chunk,
+                language,
+                conditioning["gptCondLatent"],
+                conditioning["speakerEmbedding"],
+            )
+            pieces.append(result["wav"])
+        soundfile.write(str(outputPath), numpy.concatenate(pieces), outputSampleRate)

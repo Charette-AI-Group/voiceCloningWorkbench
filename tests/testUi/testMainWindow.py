@@ -20,14 +20,39 @@ def testMainWindowOpens(qtbot) -> None:
     assert mainWindow.statusBar().currentMessage() == "Ready"
 
 
-def testGreetButtonUpdatesLabel(qtbot) -> None:
+def testTheFourStepsAreTabsInOrder(qtbot) -> None:
     mainWindow = MainWindow()
     qtbot.addWidget(mainWindow)
-    mainWindow.show()
 
-    qtbot.mouseClick(mainWindow.greetButton, Qt.MouseButton.LeftButton)
+    titles = [mainWindow.tabs.tabText(i) for i in range(mainWindow.tabs.count())]
 
-    assert mainWindow.statusBar().currentMessage() == "Hello from Voice Cloning Workbench"
+    assert titles == ["1. Record Voice", "2. Choose Model", "3. Train Voice", "4. Test Voice"]
+    assert mainWindow.tabs.currentWidget() is mainWindow.recordView
+
+
+def testTheModelTabFeedsTheTrainTab(qtbot) -> None:
+    """The fake hardware in conftest has a GPU, which is chosen by default."""
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+
+    qtbot.waitUntil(lambda: mainWindow.modelView.hardware is not None, timeout=5000)
+
+    assert mainWindow.trainView.deviceId == "cuda:0"
+    assert mainWindow.speakView.deviceId == "cuda:0"
+    assert "Coqui XTTS-v2" in mainWindow.trainView.summaryLabel.text()
+    assert "Test GPU" in mainWindow.trainView.summaryLabel.text()
+
+
+def testANewRecordingAppearsOnTheTrainTab(qtbot, makeTake) -> None:
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+    assert mainWindow.trainView.recordingsList.count() == 0
+
+    recording = makeTake("take-1", 3.0)
+    mainWindow.recordView.onRecordingSaved(recording)
+
+    assert mainWindow.trainView.recordingsList.count() == 1
+    assert "take-1" in mainWindow.statusBar().currentMessage()
 
 
 def testMenuBarStructure(qtbot) -> None:

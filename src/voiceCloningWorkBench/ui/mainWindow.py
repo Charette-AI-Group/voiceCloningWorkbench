@@ -12,20 +12,26 @@ from PySide6.QtGui import (
     QDesktopServices,
     QKeySequence,
 )
-from PySide6.QtWidgets import (
-    QMainWindow,
-    QMessageBox,
-    QPushButton,
-    QVBoxLayout,
-    QWidget,
-)
+from PySide6.QtWidgets import QMainWindow, QMessageBox
 
 from voiceCloningWorkBench import appConfig
 from voiceCloningWorkBench.services import themeService
+from voiceCloningWorkBench.services.cloning.voiceCloningService import VoiceCloningService
+from voiceCloningWorkBench.services.cloning.voiceJobWorker import VoiceJobController
+from voiceCloningWorkBench.services.cloning.voiceLibraryService import VoiceLibrary
+from voiceCloningWorkBench.services.engines import engineRegistry
 from voiceCloningWorkBench.services.manualWorker import ManualWorker
+from voiceCloningWorkBench.services.recording.audioPlayer import AudioPlayer
+from voiceCloningWorkBench.services.recording.audioRecorder import AudioRecorder
+from voiceCloningWorkBench.services.recording.recordingService import RecordingService
 from voiceCloningWorkBench.ui.dialogs.aboutDialog import showAbout
 from voiceCloningWorkBench.ui.dialogs.errorDialog import showError
+from voiceCloningWorkBench.ui.widgets.fullWidthTabWidget import FullWidthTabWidget
 from voiceCloningWorkBench.ui.widgets.reportingView import ReportingView
+from voiceCloningWorkBench.ui.workbench.modelView import ModelView
+from voiceCloningWorkBench.ui.workbench.recordView import RecordView
+from voiceCloningWorkBench.ui.workbench.speakView import SpeakView
+from voiceCloningWorkBench.ui.workbench.trainView import TrainView
 
 
 class MainWindow(QMainWindow):
@@ -34,19 +40,53 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(appConfig.windowTitle)
         self.resize(appConfig.defaultWindowWidth, appConfig.defaultWindowHeight)
         self.manualWorker: ManualWorker | None = None
+        # Set when closing could not stop a voice job; main() then exits hard.
+        self.jobStillRunning = False
 
         self.buildMenuBar()
+        self.buildWorkbench()
+        self.modelView.startDetection()
         self.showStatus("Ready")
 
-        self.greetButton = QPushButton("Say Hello")
-        self.greetButton.clicked.connect(self.onGreetClicked)
+    def buildWorkbench(self) -> None:
+        """The four steps, one tab each, in the order they are done."""
+        recordingService = RecordingService(appConfig.recordingsDir)
+        self.player = AudioPlayer(self)
+        self.recorder = AudioRecorder(self)
+        self.jobController = VoiceJobController(
+            VoiceCloningService(VoiceLibrary(appConfig.voicesDir)), self
+        )
 
-        centralWidget = QWidget()
-        layout = QVBoxLayout(centralWidget)
-        layout.addWidget(self.greetButton)
-        layout.addStretch()
+        self.recordView = RecordView(recordingService, self.recorder, self.player)
+        self.modelView = ModelView(engineRegistry.allEngines())
+        self.trainView = TrainView(recordingService, self.jobController)
+        voiceLibrary = VoiceLibrary(appConfig.voicesDir)
+        self.speakView = SpeakView(voiceLibrary, self.jobController, self.player)
 
-        self.setCentralWidget(centralWidget)
+        self.tabs = FullWidthTabWidget()
+        self.tabs.setObjectName("workbenchTabs")
+        for view, title in (
+            (self.recordView, "1. Record Voice"),
+            (self.modelView, "2. Choose Model"),
+            (self.trainView, "3. Train Voice"),
+            (self.speakView, "4. Test Voice"),
+        ):
+            self.tabs.addTab(view, title)
+            self.connectView(view)
+        self.setCentralWidget(self.tabs)
+
+        self.recordView.recordingsChanged.connect(self.trainView.refreshRecordings)
+        self.modelView.selectionChanged.connect(self.onModelSelectionChanged)
+        self.trainView.voiceTrained.connect(self.speakView.onVoiceTrained)
+        self.player.playbackFailed.connect(lambda message: self.showError("Playback", message))
+        self.onModelSelectionChanged()
+
+    def onModelSelectionChanged(self) -> None:
+        deviceId = self.modelView.selectedDeviceId()
+        self.trainView.setModelSelection(
+            self.modelView.selectedEngine(), deviceId, self.modelView.selectedDeviceLabel()
+        )
+        self.speakView.setDevice(deviceId)
 
     def buildMenuBar(self) -> None:
         # Menus are kept as attributes: features can extend them later, and it
@@ -180,17 +220,34 @@ class MainWindow(QMainWindow):
         self.manualAction.setEnabled(True)
 
     def closeEvent(self, event: QCloseEvent) -> None:
+        if self.jobController.isBusy() and not self.confirmQuitDuringJob():
+            event.ignore()
+            return
+        if self.recorder.isRecording():
+            # Keeps what was said so far rather than dropping it.
+            self.recorder.stop()
+        self.player.stop()
         if self.manualWorker is not None:
             # Short, but a thread running into interpreter shutdown turns a
             # clean exit into a crash.
             self.manualWorker.wait(int(appConfig.manualTimeoutSeconds * 1000) + 1000)
+        self.modelView.waitForDetection()
+        # A model download cannot be interrupted; main() ends the process
+        # rather than let Qt abort on a thread that is still running.
+        self.jobStillRunning = not self.jobController.shutdown(appConfig.jobShutdownWaitMs)
         super().closeEvent(event)
+
+    def confirmQuitDuringJob(self) -> bool:
+        answer = QMessageBox.question(
+            self,
+            "Quit",
+            "A voice is still being trained or spoken. Quit anyway? The job will be "
+            "stopped and its work lost.",
+        )
+        return answer == QMessageBox.StandardButton.Yes
 
     def onHelpAbout(self) -> None:
         if showAbout(self):
             self.showStatus(
                 "Thank you - the donation page is opening in your browser."
             )
-
-    def onGreetClicked(self) -> None:
-        self.showStatus("Hello from Voice Cloning Workbench")

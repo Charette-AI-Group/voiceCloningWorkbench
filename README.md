@@ -1,6 +1,11 @@
 # Voice Cloning Workbench
 
-Voice Cloning Workbench desktop app (PySide6)
+A desktop app (PySide6) that clones your voice in four steps, one tab each:
+
+1. **Record Voice** - record yourself for a set number of seconds or minutes, reading the text on screen.
+2. **Choose Model** - pick an AI voice model and whether it runs on the GPU or the CPU.
+3. **Train Voice** - the model learns your voice from the recordings you tick.
+4. **Test Voice** - type any text and hear it spoken in your cloned voice; save the result as a WAV.
 
 ## One-time setup
 
@@ -10,6 +15,52 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
 ```
+
+That is enough to run the app and record. To train and speak you also need PyTorch and at least
+one voice model.
+
+### PyTorch
+
+With an NVIDIA GPU (much faster):
+
+```powershell
+pip install torch torchaudio torchcodec --index-url https://download.pytorch.org/whl/cu132
+```
+
+CPU only:
+
+```powershell
+pip install torch torchaudio torchcodec
+```
+
+The **Choose Model** tab shows what it found: the GPU, and whether this PyTorch can use it.
+
+### Voice models
+
+| Model | Install | Languages | Needs | Licence |
+|-------|---------|-----------|-------|---------|
+| Coqui XTTS-v2 | `pip install -e ".[xtts]"` | 17 | 6 s minimum, 1 min+ best | CPML, non-commercial |
+| Chatterbox Multilingual | `pip install -e ".[chatterbox]"` | 23 | 5 s minimum, uses the first 10 s | MIT (output is watermarked) |
+| F5-TTS v1 | `pip install -e ".[f5tts]"` | English, Chinese | 4 s minimum, uses one 12 s clip | CC BY-NC weights |
+
+Chatterbox and F5-TTS require conflicting versions of `gradio`; install only one of the two per
+environment. Each model downloads its weights (1.4 to 3 GB) the first time it is used.
+
+The `xtts` extra pins three things `coqui-tts` 0.28 gets wrong on its own: it will not import
+without `torchcodec` (PyTorch 2.9+), it imports `six` without declaring it, and speaking crashes
+with `transformers` 5.21 or later. If any of those drift, the Choose Model and Train Voice tabs say
+so, with the command that fixes it, before anything runs.
+
+"Training" here means the model computes a profile of your voice from your recordings
+(speaker embedding and conditioning), and the profile is saved so later speech does not need to
+redo it. Full fine-tuning of the model weights is not part of this app yet. Measured with XTTS-v2
+on an NVIDIA TITAN RTX, from 31 seconds of speech:
+
+| Step | Time |
+|------|------|
+| Load the model (once per session; the first run also downloads 1.8 GB) | 22 s |
+| Learn the voice | 0.5 s |
+| Speak 6.6 s of English / 18.3 s split into two parts | 3.5 s / 11.1 s |
 
 ## Daily workflow
 
@@ -27,6 +78,21 @@ python -m voiceCloningWorkBench.main
 
 Or just double-click **`runApp.cmd`** in the project folder (needs the one-time setup done first).
 
+## Where things are kept
+
+Everything the app makes lives under `%APPDATA%\Voice Cloning Workbench\`:
+
+| Folder or file | Contents |
+|----------------|----------|
+| `workspace\recordings\` | Your takes, as 24 kHz mono WAV files |
+| `workspace\voices\<name>\` | One folder per trained voice: `profile.json`, the joined reference audio, and the model's voice profile |
+| `workspace\samples\` | Everything the Test Voice tab has spoken |
+| `voiceCloningWorkbench.log` | The app's log; failures point here |
+| `console.log` | Output from the model libraries when started with `runApp.cmd` |
+
+The models' own downloads go to the Hugging Face cache, `%USERPROFILE%\.cache\huggingface\hub`
+(XTTS-v2 is the 1.8 GB `models--tts-hub--XTTS-v2` folder there).
+
 ## Tests and lint
 
 ```powershell
@@ -34,15 +100,26 @@ pytest
 ruff check src tests
 ```
 
+The tests use a fake voice model and fake hardware, so they need neither PyTorch nor a GPU.
+
 ## Structure
 
 | Layer | Folder | Purpose |
 |-------|--------|---------|
-| Entry | `src/voiceCloningWorkBench/main.py` | Start `QApplication`, show main window |
-| Config | `src/voiceCloningWorkBench/appConfig.py` | Paths, defaults, app metadata |
+| Entry | `src/voiceCloningWorkBench/main.py` | Logging, `QApplication`, main window |
+| Config | `src/voiceCloningWorkBench/appConfig.py` | Paths, recording format, defaults, install commands |
 | UI | `src/voiceCloningWorkBench/ui/` | Widgets and dialogs only |
+| UI: workbench | `ui/workbench/` | The four tabs: `recordView`, `modelView`, `trainView`, `speakView` |
 | Services | `src/voiceCloningWorkBench/services/` | Business logic (no Qt widgets) |
-| Models | `src/voiceCloningWorkBench/models/` | Plain Python data types |
+| Services: recording | `services/recording/` | Microphone capture, playback, WAV helpers, the takes folder |
+| Services: hardware | `services/hardware/` | CPU/GPU detection (PyTorch, then `nvidia-smi`), on a worker thread |
+| Services: engines | `services/engines/` | One adapter per AI model behind `VoiceEngine`; `engineRegistry` lists them |
+| Services: cloning | `services/cloning/` | Training and speaking (`voiceCloningService`), the voice library, saved choices, and the job thread |
+| Models | `src/voiceCloningWorkBench/models/` | Plain dataclasses: recordings, engine info, hardware, voice profiles |
+
+Training and speaking run on one long-lived `QThread` (`voiceJobWorker.py`) that keeps the loaded
+model between jobs, so the window never freezes and a model loads once. To add a model, write a
+`VoiceEngine` subclass in `services/engines/` and add it to `engineRegistry.allEngines()`.
 
 See `AGENTS.md` for architecture and naming conventions (for you and AI agents).
 

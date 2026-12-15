@@ -1,0 +1,255 @@
+"""Recording a take from a microphone for a set length of time.
+
+QAudioSource delivers audio asynchronously on the interface thread's event
+loop in small chunks, so collecting it never blocks. The one slow step,
+writing the file, runs in the background when the take ends.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from pathlib import Path
+
+from PySide6.QtCore import QIODevice, QObject, QTimer, Signal
+from PySide6.QtMultimedia import (
+    QAudioDevice,
+    QAudioFormat,
+    QAudioSource,
+    QMediaDevices,
+    QtAudio,
+)
+
+from voiceCloningWorkBench import appConfig
+from voiceCloningWorkBench.models.recording import AudioInputInfo, Recording
+from voiceCloningWorkBench.services.backgroundTask import runInBackground
+from voiceCloningWorkBench.services.recording.wavFile import (
+    floatToInt16,
+    int16Width,
+    peakLevel,
+    readRecording,
+    writeWav,
+)
+
+logger = logging.getLogger(__name__)
+
+# The meter and clock need no more than this; the audio arrives far more often.
+updateIntervalSeconds = 0.05
+watchdogIntervalMs = 250
+# Audio arrives every few tens of milliseconds; this long without any means
+# the device has gone.
+stallSeconds = 3.0
+
+
+def saveTake(path: Path, pcm: bytes, sampleRate: int, channels: int) -> Recording:
+    writeWav(path, pcm, sampleRate, channels)
+    return readRecording(path)
+
+
+def listInputDevices() -> list[AudioInputInfo]:
+    default = QMediaDevices.defaultAudioInput()
+    return [
+        AudioInputInfo(
+            deviceId=device.id().data(),
+            description=device.description(),
+            isDefault=device.id() == default.id(),
+        )
+        for device in QMediaDevices.audioInputs()
+    ]
+
+
+def findInputDevice(deviceId: bytes | None) -> QAudioDevice | None:
+    devices = QMediaDevices.audioInputs()
+    for device in devices:
+        if deviceId is not None and device.id().data() == deviceId:
+            return device
+    default = QMediaDevices.defaultAudioInput()
+    return None if default.isNull() else default
+
+
+def chooseFormat(device: QAudioDevice) -> tuple[QAudioFormat, bool] | None:
+    """The format to record in, and whether it arrives as float.
+
+    24 kHz mono 16-bit when the device offers it, which most do. Otherwise
+    the device's own rate in 16-bit, and failing that its float format,
+    converted as it arrives.
+    """
+    wanted = QAudioFormat()
+    wanted.setSampleRate(appConfig.recordingSampleRate)
+    wanted.setChannelCount(appConfig.recordingChannels)
+    wanted.setSampleFormat(QAudioFormat.SampleFormat.Int16)
+    if device.isFormatSupported(wanted):
+        return wanted, False
+    preferred = device.preferredFormat()
+    asInt16 = QAudioFormat(preferred)
+    asInt16.setSampleFormat(QAudioFormat.SampleFormat.Int16)
+    if device.isFormatSupported(asInt16):
+        return asInt16, False
+    if preferred.sampleFormat() == QAudioFormat.SampleFormat.Float:
+        return preferred, True
+    return None
+
+
+class AudioRecorder(QObject):
+    """Records one take at a time and saves it as a WAV file."""
+
+    levelChanged = Signal(float)
+    elapsedChanged = Signal(float)
+    recordingChanged = Signal(bool)
+    # A Recording, once the file is written.
+    recordingSaved = Signal(object)
+    recordingFailed = Signal(str)
+
+    def __init__(self, parent: QObject | None = None) -> None:
+        super().__init__(parent)
+        self.source: QAudioSource | None = None
+        self.stream: QIODevice | None = None
+        self.buffer = bytearray()
+        self.targetBytes = 0
+        self.bytesPerSecond = 1
+        self.sampleRate = appConfig.recordingSampleRate
+        self.channels = appConfig.recordingChannels
+        self.arrivesAsFloat = False
+        self.outputPath: Path | None = None
+        self.lastUpdate = 0.0
+        self.lastDataAt = 0.0
+        self.watchdog = QTimer(self)
+        self.watchdog.setInterval(watchdogIntervalMs)
+        self.watchdog.timeout.connect(self.checkSource)
+
+    def isRecording(self) -> bool:
+        return self.source is not None
+
+    def start(self, deviceId: bytes | None, durationSeconds: float, outputPath: Path) -> None:
+        if self.isRecording():
+            return
+        device = findInputDevice(deviceId)
+        if device is None:
+            self.recordingFailed.emit(
+                "No microphone was found. Plug one in, then press Refresh next to the "
+                "microphone list."
+            )
+            return
+        chosen = chooseFormat(device)
+        if chosen is None:
+            self.recordingFailed.emit(
+                f"{device.description()} does not offer a format this app can record. "
+                "Choose another microphone."
+            )
+            return
+        audioFormat, self.arrivesAsFloat = chosen
+        self.sampleRate = audioFormat.sampleRate()
+        self.channels = audioFormat.channelCount()
+        self.bytesPerSecond = self.sampleRate * self.channels * int16Width
+        self.targetBytes = int(durationSeconds * self.sampleRate) * self.channels * int16Width
+        self.buffer = bytearray()
+        self.outputPath = outputPath
+
+        source = QAudioSource(device, audioFormat, self)
+        stream = source.start()
+        if stream is None or source.error() != QtAudio.Error.NoError:
+            source.deleteLater()
+            self.recordingFailed.emit(
+                f"Could not open {device.description()} ({source.error().name}). "
+                "Another application may be using it, or Windows may be blocking "
+                "microphone access: check Settings > Privacy & security > Microphone."
+            )
+            return
+        self.source = source
+        self.stream = stream
+        stream.readyRead.connect(self.onReadyRead)
+        self.lastDataAt = time.monotonic()
+        self.watchdog.start()
+        logger.info("Recording %.1f s from %s", durationSeconds, device.description())
+        self.recordingChanged.emit(True)
+        self.elapsedChanged.emit(0.0)
+
+    def elapsedSeconds(self) -> float:
+        return len(self.buffer) / self.bytesPerSecond
+
+    def onReadyRead(self) -> None:
+        if self.stream is None:
+            return
+        self.consume(self.stream.readAll().data())
+
+    def consume(self, data: bytes) -> None:
+        """Add a chunk of audio; stops by itself once the length is reached."""
+        if self.arrivesAsFloat:
+            data = floatToInt16(data)
+        remaining = self.targetBytes - len(self.buffer)
+        self.buffer.extend(data[: max(0, remaining)])
+        now = time.monotonic()
+        if data:
+            self.lastDataAt = now
+        if now - self.lastUpdate >= updateIntervalSeconds:
+            self.lastUpdate = now
+            self.levelChanged.emit(peakLevel(data))
+            self.elapsedChanged.emit(self.elapsedSeconds())
+        if len(self.buffer) >= self.targetBytes:
+            self.stop()
+
+    def checkSource(self) -> None:
+        """Notice a microphone that failed or went quiet mid-take.
+
+        Polled, because QAudioSource.stateChanged carries a QtAudio.State that
+        PySide 6.12 cannot hand to Python: connected, it raises instead of
+        calling anything.
+        """
+        source = self.source
+        if source is None:
+            return
+        error = source.error()
+        if error != QtAudio.Error.NoError:
+            logger.warning("Microphone stopped with %s", error.name)
+            self.finish(
+                f"The microphone stopped unexpectedly ({error.name}). Check it is still "
+                "connected and record again."
+            )
+        elif time.monotonic() - self.lastDataAt > stallSeconds:
+            logger.warning("No audio for %.0f s", stallSeconds)
+            self.finish(
+                "The microphone stopped sending sound. Check it is still connected, "
+                "or choose another one, and record again."
+            )
+
+    def stop(self) -> None:
+        """End the take early, or on time; either way what was heard is saved."""
+        self.finish(failure=None)
+
+    def finish(self, failure: str | None) -> None:
+        source = self.source
+        if source is None:
+            return
+        self.source = None
+        self.stream = None
+        self.watchdog.stop()
+        source.stop()
+        source.deleteLater()
+        self.recordingChanged.emit(False)
+        self.levelChanged.emit(0.0)
+        self.elapsedChanged.emit(self.elapsedSeconds())
+        pcm = bytes(self.buffer)
+        self.buffer = bytearray()
+        if not pcm or self.outputPath is None:
+            self.recordingFailed.emit(
+                failure
+                or "Nothing was recorded. Check that the right microphone is chosen and "
+                "that it is not muted."
+            )
+            return
+        if failure:
+            self.recordingFailed.emit(f"{failure}\n\nWhat was recorded before that has been kept.")
+        runInBackground(
+            saveTake,
+            self.outputPath,
+            pcm,
+            self.sampleRate,
+            self.channels,
+            onSuccess=self.recordingSaved.emit,
+            onFailure=self.onSaveFailed,
+        )
+
+    def onSaveFailed(self, message: str) -> None:
+        self.recordingFailed.emit(
+            f"The recording could not be saved to {self.outputPath}.\n\n{message}"
+        )

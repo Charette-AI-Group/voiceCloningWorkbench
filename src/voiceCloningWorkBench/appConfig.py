@@ -44,6 +44,43 @@ manualTimeoutSeconds = 3.0
 
 appDataDir = Path(os.environ.get("APPDATA", str(Path.home()))) / appName
 settingsFile = appDataDir / "settings.ini"
+# Where pythonw's missing console output goes, so a failure deep inside a model
+# library still leaves something to read.
+logFile = appDataDir / "voiceCloningWorkbench.log"
+# Raw console output from the model libraries (download progress, warnings).
+consoleLogFile = appDataDir / "console.log"
 windowTitle = appName
-defaultWindowWidth = 800
-defaultWindowHeight = 600
+defaultWindowWidth = 1100
+defaultWindowHeight = 760
+
+# Workspace: everything the workbench makes lives under here.
+workspaceDir = appDataDir / "workspace"
+recordingsDir = workspaceDir / "recordings"
+voicesDir = workspaceDir / "voices"
+samplesDir = workspaceDir / "samples"
+
+# Text shown on the Record tab for the user to read aloud.
+readingScriptPath = resourcesDir / "readingScript.txt"
+
+# Recording format. 24 kHz mono 16-bit is what the cloning models resample to
+# anyway, so recording at it wastes nothing and keeps files small.
+recordingSampleRate = 24000
+recordingChannels = 1
+defaultRecordAmount = 60
+defaultRecordUnit = "seconds"
+maxRecordSeconds = 600
+maxRecordMinutes = 30
+# Leading and trailing quiet below this (0..1 of full scale) is trimmed from
+# each take before it is given to a model.
+silenceThreshold = 0.02
+
+# PyTorch is installed separately because the right wheel depends on the GPU.
+# torchcodec is part of it since PyTorch 2.9: coqui-tts refuses to import
+# without it, and getting it from the same index keeps the builds matched.
+torchCudaInstallCommand = (
+    "pip install torch torchaudio torchcodec --index-url https://download.pytorch.org/whl/cu132"
+)
+torchCpuInstallCommand = "pip install torch torchaudio torchcodec"
+
+# How long closing the window waits for a running voice job before giving up.
+jobShutdownWaitMs = 3000
