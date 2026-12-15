@@ -1,8 +1,10 @@
 # Getting started
 
 The app opens and records without anything extra. To train a voice and hear it, it also needs
-**PyTorch** (the library the AI models run on) and at least one **voice model**. Both are installed
-once, from a terminal.
+**PyTorch** (the library the AI models run on) and at least one **voice model**. PyTorch is
+installed once, from a terminal; voice models install from inside the app.
+
+## 1. PyTorch
 
 Open PowerShell in the project folder and activate its environment:
 
@@ -10,8 +12,6 @@ Open PowerShell in the project folder and activate its environment:
 cd W:\projects\26VCWB
 .\.venv\Scripts\Activate.ps1
 ```
-
-## 1. PyTorch
 
 If the computer has an NVIDIA graphics card, install the GPU build. Training and speaking are many
 times faster on it:
@@ -26,16 +26,24 @@ Without an NVIDIA card:
 pip install torch torchaudio torchcodec
 ```
 
+Restart the app afterwards.
+
 ## 2. A voice model
 
-Install one to start with. **Coqui XTTS-v2** is a good first choice:
+On **2. Choose Model**, select a model and press **Install Model**. **Coqui XTTS-v2** is a good
+first choice. The app asks first, then closes, and a terminal window runs the install command shown
+under the button. When it is over, the window says whether the install worked, and the app starts
+again by itself. See [Choose a model](choose-a-model.md#installing-a-model) for more.
+
+Chatterbox cannot be installed alongside Coqui XTTS-v2 or F5-TTS: it needs other versions of the
+libraries they share. Install it only in an environment that has neither of them.
+
+The model's files (1.4 to 3 GB) download the first time you train or speak with it, so the first
+run takes a few minutes.
+
+To install a model from a terminal instead, run its command in the activated environment, then
+restart the app. For Coqui XTTS-v2:
 
 ```powershell
 pip install "coqui-tts[codec]" six "transformers>=5.18,<5.21"
 ```
-
-The **2. Choose Model** tab shows the install command for each model, with a **Copy Command**
-button. Chatterbox and F5-TTS cannot be installed side by side; choose one of those two.
-
-Restart the app after installing. The model's files (1.4 to 3 GB) download the first time you
-train or speak with it, so the first run takes a few minutes.

@@ -12,6 +12,7 @@ from voiceCloningWorkBench.services import (
     translationService,
     windowStateService,
 )
+from voiceCloningWorkBench.services.engines import installService
 from voiceCloningWorkBench.ui.mainWindow import MainWindow
 
 
@@ -165,6 +166,66 @@ def testARunningJobCanCallOffTheRestart(qtbot, monkeypatch) -> None:
     # Still chosen: it applies the next time the app starts.
     assert translationService.loadLanguage() == "fr"
     monkeypatch.undo()  # so the window can close when the test ends
+
+
+def launchesRecorded(monkeypatch, failure: OSError | None = None) -> list:
+    launched: list = []
+
+    def launchInstall(model, command):
+        if failure is not None:
+            raise failure
+        launched.append((model, command))
+
+    monkeypatch.setattr(installService, "launchInstall", launchInstall)
+    return launched
+
+
+def testInstallingAModelClosesTheAppAndOpensTheTerminal(qtbot, monkeypatch) -> None:
+    """The terminal waits for the app to exit, installs, and starts it again."""
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+    mainWindow.show()
+    launched = launchesRecorded(monkeypatch)
+
+    mainWindow.modelView.installRequested.emit("Coqui XTTS-v2", "pip install coqui-tts")
+
+    assert launched == [("Coqui XTTS-v2", "pip install coqui-tts")]
+    assert not mainWindow.isVisible()
+    assert not mainWindow.restartRequested  # the terminal restarts it, not main()
+
+
+def testARunningJobCanCallOffTheInstall(qtbot, monkeypatch) -> None:
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+    mainWindow.show()
+    launched = launchesRecorded(monkeypatch)
+    monkeypatch.setattr(mainWindow.jobController, "isBusy", lambda: True)
+    monkeypatch.setattr(mainWindow, "confirmQuitDuringJob", lambda: False)
+
+    mainWindow.modelView.installRequested.emit("Coqui XTTS-v2", "pip install coqui-tts")
+
+    assert launched == []  # no terminal left waiting for an app that stays open
+    assert mainWindow.isVisible()
+    assert mainWindow.pendingInstall is None
+    assert "not installed" in mainWindow.statusBar().currentMessage()
+    monkeypatch.undo()  # so the window can close when the test ends
+
+
+def testATerminalThatWillNotOpenKeepsTheAppOpenAndSaysWhy(qtbot, monkeypatch) -> None:
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+    mainWindow.show()
+    launchesRecorded(monkeypatch, FileNotFoundError("powershell.exe not found"))
+    shown: list[tuple[str, str]] = []
+    monkeypatch.setattr(mainWindow, "showError", lambda title, text: shown.append((title, text)))
+
+    mainWindow.modelView.installRequested.emit("Coqui XTTS-v2", "pip install coqui-tts")
+
+    assert mainWindow.isVisible()
+    title, text = shown[0]
+    assert title == "Install Model"
+    assert "powershell.exe not found" in text
+    assert "pip install coqui-tts" in text  # so it can still be done by hand
 
 
 def testChoosingTheLanguageAlreadyInUseAsksNothing(qtbot, monkeypatch) -> None:

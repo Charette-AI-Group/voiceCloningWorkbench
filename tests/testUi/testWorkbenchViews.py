@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from voiceCloningWorkBench import appConfig
 from voiceCloningWorkBench.models.recording import AudioInputInfo, DurationUnit
@@ -15,6 +15,7 @@ from voiceCloningWorkBench.services.cloning.voiceCloningService import VoiceClon
 from voiceCloningWorkBench.services.cloning.voiceJobWorker import VoiceJobController
 from voiceCloningWorkBench.services.cloning.voiceLibraryService import VoiceLibrary
 from voiceCloningWorkBench.services.engines import engineRegistry
+from voiceCloningWorkBench.services.engines.voiceEngine import VoiceEngine
 from voiceCloningWorkBench.services.recording.audioRecorder import AudioRecorder
 from voiceCloningWorkBench.services.recording.recordingService import RecordingService
 from voiceCloningWorkBench.ui.workbench.modelView import ModelView
@@ -125,14 +126,114 @@ def makeModelView(qtbot) -> ModelView:
     return view
 
 
-def testEveryModelIsListedWithHowToInstallIt(qtbot) -> None:
+def installedAs(monkeypatch, missing: list[str], problem: str | None = None) -> None:
+    """Every model reports these modules missing, whatever this machine has."""
+    monkeypatch.setattr(VoiceEngine, "missingModules", lambda self: list(missing))
+    # On each model's own class: XTTS-v2 has a setupProblem of its own.
+    for engine in engineRegistry.allEngines():
+        monkeypatch.setattr(type(engine), "setupProblem", lambda self: problem)
+
+
+def testEveryModelIsListedWithHowToInstallIt(qtbot, monkeypatch) -> None:
+    installedAs(monkeypatch, ["TTS"])
     view = makeModelView(qtbot)
 
     assert view.engineList.count() == len(engineRegistry.allEngines())
     assert view.selectedEngine().info.engineId == engineRegistry.defaultEngineId
-    assert view.installCommandEdit.text().startswith('pip install "coqui-tts[codec]" six')
+    assert view.statusLabel.text() == "Not installed yet."
+    assert not view.installPanel.isHidden()
+    assert view.installButton.isEnabled()
+    explanation = view.installExplanationLabel.text()
+    # The command as run, and what pressing the button will do.
+    assert '<code>pip install "coqui-tts[codec]" six "transformers&gt;=5.18,&lt;5.21"</code>' in (
+        explanation
+    )
+    assert "terminal window" in explanation
+    assert "starts again" in explanation
     # XTTS-v2 cannot download until its licence is agreed to.
     assert not view.licenseCheck.isHidden()
+
+
+def testAnInstalledModelHasNothingToInstall(qtbot, monkeypatch) -> None:
+    installedAs(monkeypatch, [])
+    view = makeModelView(qtbot)
+
+    assert view.statusLabel.text().startswith("Installed.")
+    assert view.installPanel.isHidden()
+
+
+def testABrokenInstallOffersInstallModelToRepairIt(qtbot, monkeypatch) -> None:
+    """The model's command pins what it needs, so running it again is the fix."""
+    installedAs(monkeypatch, [], problem="transformers is too new.")
+    view = makeModelView(qtbot)
+
+    assert "not usable yet" in view.statusLabel.text()
+    assert not view.installPanel.isHidden()
+    assert view.installButton.isEnabled()
+
+
+def testXttsAfterChatterboxOffersInstallModelToRepairIt(qtbot, monkeypatch) -> None:
+    """The real XTTS-v2 check: Chatterbox pins transformers 5.2.0, and pip allows it."""
+    monkeypatch.setattr(VoiceEngine, "missingModules", lambda self: [])
+    monkeypatch.setattr("importlib.metadata.version", lambda name: "5.2.0")
+    view = makeModelView(qtbot)
+
+    assert view.selectedEngine().info.engineId == "xtts-v2"
+    assert view.statusLabel.text().startswith("Installed, but not usable yet.")
+    assert "this environment has 5.2.0" in view.statusLabel.text()
+    assert not view.installPanel.isHidden()
+    assert view.installButton.isEnabled()
+
+
+def testInstallModelWaitsForPyTorch(qtbot, monkeypatch) -> None:
+    """Installed first, a model pulls in a PyTorch that cannot use the GPU."""
+    installedAs(monkeypatch, ["torch", "TTS"])
+    view = makeModelView(qtbot)
+
+    assert "PyTorch" in view.statusLabel.text()
+    assert not view.installPanel.isHidden()
+    assert not view.installButton.isEnabled()
+
+
+def testAModelMissingOnlyPyTorchHasNothingToInstall(qtbot, monkeypatch) -> None:
+    installedAs(monkeypatch, ["torch"])
+    view = makeModelView(qtbot)
+
+    assert "PyTorch is missing" in view.statusLabel.text()
+    assert view.installPanel.isHidden()
+
+
+def testInstallModelAsksBeforeClosingTheApp(qtbot, monkeypatch) -> None:
+    installedAs(monkeypatch, ["TTS"])
+    view = makeModelView(qtbot)
+    requested: list[tuple[str, str]] = []
+    view.installRequested.connect(lambda model, command: requested.append((model, command)))
+    info = view.selectedEngine().info
+
+    monkeypatch.setattr(view, "confirmInstall", lambda model: False)
+    view.installButton.click()
+    assert requested == []
+
+    monkeypatch.setattr(view, "confirmInstall", lambda model: True)
+    view.installButton.click()
+    assert requested == [(info.displayName, info.installCommand)]
+
+
+def testTheInstallQuestionOffersInstallAndCancel(qtbot) -> None:
+    view = makeModelView(qtbot)
+    seen: list[str] = []
+
+    def answer() -> None:
+        box = QApplication.activeModalWidget()
+        seen.append(box.text())
+        seen.extend(button.text() for button in box.buttons())
+        next(b for b in box.buttons() if b.text() == "Cancel").click()
+
+    QTimer.singleShot(0, answer)
+
+    assert not view.confirmInstall("Coqui XTTS-v2")
+    assert seen[0].startswith("Install Coqui XTTS-v2? The app closes")
+    assert sorted(seen[1:]) == ["Cancel", "Install"]
 
 
 def testChoosingAModelIsRememberedAndAnnounced(qtbot) -> None:

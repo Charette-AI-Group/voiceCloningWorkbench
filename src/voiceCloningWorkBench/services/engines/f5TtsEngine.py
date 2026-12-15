@@ -36,7 +36,7 @@ f5TtsInfo = EngineInfo(
         "The model is about 1.4 GB, plus 1.6 GB for Whisper, and downloads on first use."
     ),
     installNote=trNoop(
-        "F5-TTS and Chatterbox need different versions of the same library, so "
+        "F5-TTS and Chatterbox need different versions of the gradio library, so "
         "install only one of the two in this environment."
     ),
 )

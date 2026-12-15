@@ -46,13 +46,25 @@ The **Choose Model** tab shows what it found: the GPU, and whether this PyTorch 
 | Chatterbox Multilingual | `pip install -e ".[chatterbox]"` | 23 | 5 s minimum, uses the first 10 s | MIT (output is watermarked) |
 | F5-TTS v1 | `pip install -e ".[f5tts]"` | English, Chinese | 4 s minimum, uses one 12 s clip | CC BY-NC weights |
 
-Chatterbox and F5-TTS require conflicting versions of `gradio`; install only one of the two per
-environment. Each model downloads its weights (1.4 to 3 GB) the first time it is used.
+Or from the app: **Choose Model > Install Model** closes the app and opens a PowerShell window
+that waits for it to exit, runs the model's `installCommand` (from its `EngineInfo`) with the
+app's own interpreter (`python -m pip`), then starts the app again. The app has to be closed
+because it loads PyTorch at startup to detect the GPU, and Windows will not let pip replace a DLL
+that a running program has loaded. See `services/engines/installService.py`. PyTorch itself is
+still installed by hand, first: a model installed without it brings a CPU-only PyTorch.
+
+Chatterbox needs an environment of its own. It pins `transformers==5.2.0`, while XTTS-v2 is
+installed with 5.18-5.20 (`coqui-tts` itself accepts anything from 4.57, so pip only warns), and
+`gradio==6.8.0`, while F5-TTS needs 6.15 or later. XTTS-v2 and F5-TTS declare no conflict with each
+other. pip installs over a conflict with a warning rather than failing, so the other model breaks
+silently; each model's install note on the Choose Model tab says which ones not to combine. Each model downloads its weights (1.4 to 3 GB) the first time it is used.
 
 The `xtts` extra pins three things `coqui-tts` 0.28 gets wrong on its own: it will not import
 without `torchcodec` (PyTorch 2.9+), it imports `six` without declaring it, and speaking crashes
-with `transformers` 5.21 or later. If any of those drift, the Choose Model and Train Voice tabs say
-so, with the command that fixes it, before anything runs.
+with `transformers` 5.21 or later. A `transformers` older than 5.18 is flagged too: installing
+Chatterbox brings 5.2.0, and pip allows it because `coqui-tts` accepts anything from 4.57. If any of
+those drift, the Choose Model and Train Voice tabs say so before anything runs, and Choose Model
+offers **Install Model**, whose command puts `transformers` back in range.
 
 "Training" here means the model computes a profile of your voice from your recordings
 (speaker embedding and conditioning), and the profile is saved so later speech does not need to
@@ -142,7 +154,7 @@ two differ in sections, steps or table rows, when the French names a button diff
 | Services | `src/voiceCloningWorkBench/services/` | Business logic (no Qt widgets); settings, theme, window position, interface language and restart at the top level |
 | Services: recording | `services/recording/` | Microphone capture, playback, WAV helpers, the takes folder |
 | Services: hardware | `services/hardware/` | CPU/GPU detection (PyTorch, then `nvidia-smi`), on a worker thread |
-| Services: engines | `services/engines/` | One adapter per AI model behind `VoiceEngine`; `engineRegistry` lists them |
+| Services: engines | `services/engines/` | One adapter per AI model behind `VoiceEngine`; `engineRegistry` lists them; `installService` installs one in a terminal window |
 | Services: cloning | `services/cloning/` | Training and speaking (`voiceCloningService`), the voice library, saved choices, and the job thread |
 | Models | `src/voiceCloningWorkBench/models/` | Plain dataclasses: recordings, engine info, hardware, voice profiles |
 

@@ -16,6 +16,24 @@ l'installe.
 
 Votre choix est retenu pour la prochaine fois.
 
+## Installer un modèle
+
+Un modèle qui n'est pas encore installé affiche un bouton **Installer le modèle**, avec en dessous
+la commande qu'il exécute. Appuyez dessus : l'application vous le demande d'abord, puis se ferme.
+Une fenêtre de terminal exécute la commande, dans l'environnement Python de l'application ; le
+téléchargement peut prendre plusieurs minutes. Une fois terminé, la fenêtre indique si
+l'installation a réussi, et l'application redémarre d'elle-même. Appuyez sur Entrée pour fermer la
+fenêtre.
+
+L'application se ferme parce que Windows ne permet pas à une installation de remplacer des
+fichiers qu'un programme en cours d'exécution utilise. Si PyTorch est manquant, le bouton est
+grisé : installez d'abord PyTorch (voir [Premiers pas](getting-started.md)), car un modèle installé
+sans lui apporte un PyTorch qui ne peut pas utiliser le GPU.
+
+Le bouton apparaît aussi quand un modèle est installé mais pas encore utilisable, par exemple
+quand une autre installation a modifié une bibliothèque dont il dépend. L'installer de nouveau
+remet en place ce dont il a besoin.
+
 ## Matériel pour l'entraînement et la synthèse
 
 L'application détecte votre processeur et toute carte graphique NVIDIA, et les liste sous

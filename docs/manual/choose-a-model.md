@@ -15,6 +15,22 @@ it speaks, how much recording it needs, its licence, and the command that instal
 
 Your choice is remembered next time.
 
+## Installing a model
+
+A model that is not installed yet shows an **Install Model** button, with the command it runs
+written under it. Press it, and the app asks first, then closes. A terminal window runs the
+command, in the app's own Python environment; the download can take several minutes. When it is
+over, the window says whether the install worked, and the app starts again by itself. Press Enter
+to close the window.
+
+The app closes because Windows does not let an install replace files that a running program is
+using. If PyTorch is missing, the button is greyed out: install PyTorch first (see
+[Getting started](getting-started.md)), because a model installed without it brings a PyTorch that
+cannot use the GPU.
+
+The button also appears when a model is installed but not usable yet, for example when another
+install changed a library it relies on. Installing it again puts back what it needs.
+
 ## Hardware For Training And Speaking
 
 The app finds your processor and any NVIDIA graphics card, and lists them under

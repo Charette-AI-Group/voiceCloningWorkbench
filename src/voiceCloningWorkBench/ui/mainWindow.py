@@ -23,7 +23,7 @@ from voiceCloningWorkBench.services import (
 from voiceCloningWorkBench.services.cloning.voiceCloningService import VoiceCloningService
 from voiceCloningWorkBench.services.cloning.voiceJobWorker import VoiceJobController
 from voiceCloningWorkBench.services.cloning.voiceLibraryService import VoiceLibrary
-from voiceCloningWorkBench.services.engines import engineRegistry
+from voiceCloningWorkBench.services.engines import engineRegistry, installService
 from voiceCloningWorkBench.services.manualService import ManualCopies, manualFor
 from voiceCloningWorkBench.services.manualWorker import ManualWorker
 from voiceCloningWorkBench.services.recording.audioPlayer import AudioPlayer
@@ -75,6 +75,9 @@ class MainWindow(QMainWindow):
         self.jobStillRunning = False
         # Set when the user restarts to change language; main() starts the app again.
         self.restartRequested = False
+        # (model, pip command) while closing to install a model; the terminal
+        # opens once the close is certain, and starts the app again itself.
+        self.pendingInstall: tuple[str, str] | None = None
 
         self.buildMenuBar()
         self.buildWorkbench()
@@ -121,6 +124,7 @@ class MainWindow(QMainWindow):
 
         self.recordView.recordingsChanged.connect(self.trainView.refreshRecordings)
         self.modelView.selectionChanged.connect(self.onModelSelectionChanged)
+        self.modelView.installRequested.connect(self.onInstallRequested)
         self.trainView.voiceTrained.connect(self.speakView.onVoiceTrained)
         self.player.playbackFailed.connect(
             lambda message: self.showError(tr("Playback"), message)
@@ -244,6 +248,31 @@ class MainWindow(QMainWindow):
         box.exec()
         return box.clickedButton() is restartButton
 
+    def onInstallRequested(self, model: str, command: str) -> None:
+        """Close the app so the terminal can install the model; see installService."""
+        self.pendingInstall = (model, command)
+        if not self.close():
+            # A running voice job was kept, or the terminal would not open.
+            self.pendingInstall = None
+            self.showStatus(tr("{model} was not installed.").format(model=model))
+
+    def openInstallTerminal(self) -> bool:
+        """Open the terminal for the pending install; False, after saying why, if it fails."""
+        model, command = self.pendingInstall
+        try:
+            installService.launchInstall(model, command)
+        except OSError as exc:
+            self.showError(
+                tr("Install Model"),
+                tr(
+                    "Could not open a terminal window to install {model}: {error}\n\n"
+                    "To install it by hand, run this in a terminal, in the project folder "
+                    "with its environment activated, then restart the app:\n\n{command}"
+                ).format(model=model, error=exc, command=command),
+            )
+            return False
+        return True
+
     def onHelpManual(self) -> None:
         """Open the manual, preferring the published copy when there is one.
 
@@ -293,6 +322,9 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event: QCloseEvent) -> None:
         if self.jobController.isBusy() and not self.confirmQuitDuringJob():
+            event.ignore()
+            return
+        if self.pendingInstall is not None and not self.openInstallTerminal():
             event.ignore()
             return
         # Only once the close is certain: a cancelled quit is not a last position.

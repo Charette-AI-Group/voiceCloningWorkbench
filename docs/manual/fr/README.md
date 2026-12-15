@@ -30,8 +30,8 @@ voix qui parlera français, enregistrez en français.
 
 1. Sur **1. Enregistrer la voix**, réglez **Enregistrer pendant** à 2 minutes, appuyez sur
    **Enregistrer** et lisez à voix haute le texte affiché.
-2. Sur **2. Choisir le modèle**, choisissez **Coqui XTTS-v2**, cochez l'acceptation de la licence
-   et choisissez le GPU.
+2. Sur **2. Choisir le modèle**, choisissez **Coqui XTTS-v2** (appuyez sur **Installer le
+   modèle** s'il n'est pas encore installé), cochez l'acceptation de la licence et choisissez le GPU.
 3. Sur **3. Entraîner la voix**, donnez un nom à la voix et appuyez sur **Entraîner la voix**.
 4. Sur **4. Tester la voix**, tapez quelque chose et appuyez sur **Parler** (ou Ctrl+Entrée).
 
@@ -60,5 +60,7 @@ message mentionne le fichier journal, il s'agit de
 | Le GPU est grisé | PyTorch a été installé sans CUDA. Voir [Premiers pas](getting-started.md). |
 | « Le GPU manque de mémoire » | Fermez les autres programmes qui utilisent le GPU (jeux, autres outils d'IA), ou choisissez le CPU. |
 | La fenêtre s'ouvre à un endroit ou à une taille peu pratique | Déplacez-la ou redimensionnez-la, puis fermez l'application ; elle rouvrira ainsi. Pour revenir à la taille par défaut, fermez l'application et supprimez la section `[window]` de `%APPDATA%\Voice Cloning Workbench\settings.ini`. |
+| La fenêtre d'installation se termine en rouge | Les messages au-dessus expliquent pourquoi, souvent une connexion Internet absente. Corrigez cela, puis appuyez de nouveau sur **Installer le modèle**. |
+| Un autre modèle ne fonctionne plus après une installation | Chatterbox a besoin d'autres versions des bibliothèques qu'utilisent Coqui XTTS-v2 et F5-TTS, et l'installer remplace les leurs (ou les leurs remplacent les siennes). Gardez Chatterbox dans un environnement à part. Coqui XTTS-v2 s'en aperçoit : son état indique qu'il n'est pas encore utilisable, et **Installer le modèle** remet en place ce dont il a besoin. Pour réparer F5-TTS, exécutez de nouveau sa commande d'installation depuis un terminal ; voir [Premiers pas](getting-started.md). |
 | Le premier entraînement ou la première synthèse prend plusieurs minutes | Le modèle se télécharge (1,4 à 3 Go). Cela n'arrive qu'une fois. |
 | La voix clonée ne vous ressemble pas | Enregistrez davantage, dans une pièce calme, avec une expression naturelle, et entraînez de nouveau. Voir les conseils dans [Enregistrer votre voix](record-your-voice.md). |

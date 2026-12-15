@@ -6,7 +6,7 @@ from collections.abc import Callable, Sequence
 from html import escape
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QCloseEvent, QGuiApplication
+from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -14,9 +14,9 @@ from PySide6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMessageBox,
     QPushButton,
     QRadioButton,
     QVBoxLayout,
@@ -38,6 +38,9 @@ detectionWaitMs = 10000
 class ModelView(ReportingView):
     # Model, device or licence agreement changed.
     selectionChanged = Signal()
+    # The user confirmed installing a model: its name and its pip command.
+    # The window closes the app and opens the terminal that runs it.
+    installRequested = Signal(str, str)
 
     def __init__(
         self,
@@ -91,15 +94,8 @@ class ModelView(ReportingView):
         form.addRow(tr("Status"), self.statusLabel)
         details.addLayout(form)
 
-        installRow = QHBoxLayout()
-        self.installCommandEdit = QLineEdit()
-        self.installCommandEdit.setObjectName("installCommandEdit")
-        self.installCommandEdit.setReadOnly(True)
-        self.copyInstallButton = QPushButton(tr("Copy Command"))
-        installRow.addWidget(QLabel(tr("Install With")))
-        installRow.addWidget(self.installCommandEdit, 1)
-        installRow.addWidget(self.copyInstallButton)
-        details.addLayout(installRow)
+        self.installPanel = self.buildInstallPanel()
+        details.addWidget(self.installPanel)
         self.installNoteLabel = self.wrappingLabel()
         details.addWidget(self.installNoteLabel)
 
@@ -109,6 +105,24 @@ class ModelView(ReportingView):
         details.addStretch()
         layout.addLayout(details, 1)
         return group
+
+    def buildInstallPanel(self) -> QWidget:
+        """The Install Model button, with what it runs and what will happen."""
+        panel = QWidget()
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(0, 0, 0, 0)
+        buttonRow = QHBoxLayout()
+        self.installButton = QPushButton(tr("Install Model"))
+        self.installButton.setObjectName("installButton")
+        buttonRow.addWidget(self.installButton)
+        buttonRow.addStretch()
+        layout.addLayout(buttonRow)
+        # Selectable, so the command can still be copied to run by hand.
+        self.installExplanationLabel = self.wrappingLabel()
+        self.installExplanationLabel.setObjectName("installExplanationLabel")
+        self.installExplanationLabel.setTextFormat(Qt.TextFormat.RichText)
+        layout.addWidget(self.installExplanationLabel)
+        return panel
 
     def buildHardwareGroup(self) -> QGroupBox:
         group = QGroupBox(tr("Hardware For Training And Speaking"))
@@ -146,7 +160,7 @@ class ModelView(ReportingView):
     def connectSignals(self) -> None:
         self.engineList.currentRowChanged.connect(self.onEngineChanged)
         self.licenseCheck.toggled.connect(self.onLicenseToggled)
-        self.copyInstallButton.clicked.connect(self.onCopyInstallClicked)
+        self.installButton.clicked.connect(self.onInstallClicked)
         self.detectButton.clicked.connect(self.startDetection)
         self.deviceGroup.buttonToggled.connect(self.onDeviceToggled)
 
@@ -190,31 +204,7 @@ class ModelView(ReportingView):
         self.licenseLabel.setText(
             f'<a href="{escape(info.licenseUrl)}">{escape(tr(info.licenseName))}</a>'
         )
-        missing = engine.missingModules()
-        setupProblem = engine.setupProblem() if not missing else None
-        if setupProblem:
-            self.statusLabel.setText(
-                tr("Installed, but not usable yet. {problem}").format(problem=setupProblem)
-            )
-        elif not missing:
-            self.statusLabel.setText(
-                tr("Installed. {note}").format(note=tr(info.downloadNote))
-            )
-        elif missing == ["torch"]:
-            self.statusLabel.setText(
-                tr(
-                    "Installed, but PyTorch is missing. Install it as shown under Hardware "
-                    "below, then restart the app."
-                )
-            )
-        else:
-            self.statusLabel.setText(
-                tr(
-                    "Not installed. Run the command below in a terminal, in the project "
-                    "folder with its environment activated, then restart the app."
-                )
-            )
-        self.installCommandEdit.setText(info.installCommand)
+        self.showInstallState(engine)
         self.installNoteLabel.setText(tr(info.installNote) if info.installNote else "")
         self.installNoteLabel.setVisible(bool(info.installNote))
         self.licenseCheck.blockSignals(True)
@@ -222,13 +212,80 @@ class ModelView(ReportingView):
         self.licenseCheck.setChecked(workbenchSettings.isLicenseAccepted(info.engineId))
         self.licenseCheck.blockSignals(False)
 
+    def showInstallState(self, engine: VoiceEngine) -> None:
+        """Status line, and the Install Model button where installing would help."""
+        info = engine.info
+        missing = engine.missingModules()
+        setupProblem = engine.setupProblem() if not missing else None
+        needsTorch = "torch" in missing
+        if setupProblem:
+            # The model's own command pins what it needs, so installing fixes it.
+            status = tr("Installed, but not usable yet. {problem}").format(problem=setupProblem)
+        elif not missing:
+            status = tr("Installed. {note}").format(note=tr(info.downloadNote))
+        elif missing == ["torch"]:
+            status = tr(
+                "Installed, but PyTorch is missing. Install it as shown under Hardware "
+                "below, then restart the app."
+            )
+        elif needsTorch:
+            # Installing the model first would pull in a PyTorch that cannot use the GPU.
+            status = tr(
+                "Not installed. Every model also needs PyTorch, which is missing: install it "
+                "first, as shown under Hardware below, and restart the app. Then install the "
+                "model here."
+            )
+        else:
+            status = tr("Not installed yet.")
+        self.statusLabel.setText(status)
+        offerInstall = bool(setupProblem) or (bool(missing) and missing != ["torch"])
+        self.installPanel.setVisible(offerInstall)
+        self.installButton.setEnabled(offerInstall and not needsTorch)
+        self.installExplanationLabel.setText(
+            self.installExplanation(info.displayName, info.installCommand)
+        )
+
+    @staticmethod
+    def installExplanation(model: str, command: str) -> str:
+        before = tr(
+            "Install Model closes the app and opens a terminal window that runs this "
+            "command, to install {model} into the app's own Python environment:"
+        ).format(model=model)
+        after = tr(
+            "The download can take several minutes. When it is over, the window says "
+            "whether the install worked, and the app starts again by itself."
+        )
+        return (
+            f"<p>{escape(before)}</p>"
+            f"<p><code>{escape(command, quote=False)}</code></p>"
+            f"<p>{escape(after)}</p>"
+        )
+
+    def onInstallClicked(self) -> None:
+        info = self.selectedEngine().info
+        if self.confirmInstall(info.displayName):
+            self.installRequested.emit(info.displayName, info.installCommand)
+
+    def confirmInstall(self, model: str) -> bool:
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle(tr("Install Model"))
+        box.setText(
+            tr(
+                "Install {model}? The app closes, a terminal window runs the install, and "
+                "the app starts again when it has finished."
+            ).format(model=model)
+        )
+        installButton = box.addButton(tr("Install"), QMessageBox.ButtonRole.AcceptRole)
+        cancelButton = box.addButton(tr("Cancel"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(installButton)
+        box.setEscapeButton(cancelButton)
+        box.exec()
+        return box.clickedButton() is installButton
+
     def onLicenseToggled(self, accepted: bool) -> None:
         workbenchSettings.setLicenseAccepted(self.selectedEngine().info.engineId, accepted)
         self.selectionChanged.emit()
-
-    def onCopyInstallClicked(self) -> None:
-        QGuiApplication.clipboard().setText(self.installCommandEdit.text())
-        self.reportStatus(tr("Install command copied."))
 
     # Hardware ------------------------------------------------------------
 

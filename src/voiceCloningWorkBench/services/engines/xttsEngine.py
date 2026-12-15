@@ -19,8 +19,12 @@ from voiceCloningWorkBench.services.translationService import tr, trNoop
 modelName = "tts_models/multilingual/multi-dataset/xtts_v2"
 # coqui-tts 0.28 was released against transformers 5.18-5.20. Later releases
 # renamed the generation cache argument, and speaking crashes on the first word.
+# Older ones arrive when Chatterbox is installed, which pins 5.2.0; coqui-tts
+# itself accepts anything from 4.57, so pip lets that happen with a warning.
 transformersRange = ">=5.18,<5.21"
+firstSupportedTransformers = (5, 18)
 firstBrokenTransformers = (5, 21)
+supportedTransformers = ("5.18", "5.20")
 outputSampleRate = 24000
 # The rate XTTS computes speaker conditioning at.
 conditioningSampleRate = 22050
@@ -67,6 +71,11 @@ xttsInfo = EngineInfo(
     modules=("torch", "torchcodec", "six", "TTS"),
     installCommand=f'pip install "coqui-tts[codec]" six "transformers{transformersRange}"',
     downloadNote=trNoop("The model is about 1.9 GB and downloads on first use."),
+    # Chatterbox pins transformers 5.2.0; installing either moves the other's.
+    installNote=trNoop(
+        "Coqui XTTS-v2 and Chatterbox need different versions of the transformers "
+        "library, so install only one of the two in this environment."
+    ),
 )
 
 
@@ -104,17 +113,32 @@ class XttsEngine(VoiceEngine):
         self.model = None
 
     def setupProblem(self) -> str | None:
+        """A transformers outside 5.18-5.20, which Install Model puts back in range."""
         version = installedVersion("transformers")
-        if version is None or version < firstBrokenTransformers:
+        if version is None or firstSupportedTransformers <= version < firstBrokenTransformers:
             return None
-        shown = ".".join(str(number) for number in version)
-        return tr(
-            "{model} cannot speak with transformers {version}, which changed something it "
-            "relies on. In a terminal, in the project folder with the environment activated, "
-            "run:\n\n{command}\n\nThen restart the app."
-        ).format(
+        if version >= firstBrokenTransformers:
+            problem = tr(
+                "{model} cannot speak with transformers {version}, which changed something "
+                "it relies on."
+            )
+        else:
+            problem = tr(
+                "{model} is set up for transformers {lowest} to {highest}, but this "
+                "environment has {version}, probably because installing another model "
+                "replaced it."
+            )
+        repair = tr(
+            "Press Install Model on the Choose Model tab to put the right version back. Or "
+            "run this in a terminal, in the project folder with the environment activated, "
+            "then restart the app:\n\n{command}"
+        )
+        lowest, highest = supportedTransformers
+        return "\n\n".join([problem, repair]).format(
             model=self.info.displayName,
-            version=shown,
+            version=".".join(str(number) for number in version),
+            lowest=lowest,
+            highest=highest,
             command=f'pip install "transformers{transformersRange}"',
         )
 

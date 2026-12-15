@@ -67,16 +67,18 @@ def readinessProblem(engine: VoiceEngine, licenseAccepted: bool) -> str | None:
             "PyTorch is not installed, and every voice model needs it. In a terminal, "
             "in the project folder with the environment activated, run:\n\n"
             "{gpuCommand}\n\n(or, with no NVIDIA GPU: {cpuCommand})\n\n"
-            "then install the model with: {modelCommand}\n\nThen restart the app."
+            "Then restart the app, and install the model with Install Model on the "
+            "Choose Model tab."
         ).format(
             gpuCommand=appConfig.torchCudaInstallCommand,
             cpuCommand=appConfig.torchCpuInstallCommand,
-            modelCommand=info.installCommand,
         )
     if missing:
         return tr(
-            "{model} is not installed. In a terminal, in the project folder with the "
-            "environment activated, run:\n\n{command}\n\nThen restart the app."
+            "{model} is not installed. Press Install Model on the Choose Model tab: the app "
+            "closes, installs it in a terminal window, and starts again. To install it by "
+            "hand instead, run this in a terminal, in the project folder with the "
+            "environment activated, then restart the app:\n\n{command}"
         ).format(model=info.displayName, command=info.installCommand)
     setupProblem = engine.setupProblem()
     if setupProblem:

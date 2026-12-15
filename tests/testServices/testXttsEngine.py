@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import importlib.metadata
+
 import pytest
 
 from voiceCloningWorkBench.services.cloning.voiceCloningService import readinessProblem
@@ -43,8 +45,32 @@ def testTransformersTooNewIsCaughtBeforeTraining(monkeypatch, version, broken) -
     if broken:
         assert f"transformers {version.split('rc')[0]}" in problem
         assert 'pip install "transformers>=5.18,<5.21"' in problem
+        assert "Install Model" in problem
     else:
         assert problem is None
+
+
+@pytest.mark.parametrize("version", ["5.2.0", "5.17.9", "4.57.1"])
+def testTransformersTooOldIsCaughtToo(monkeypatch, version) -> None:
+    """Installing Chatterbox brings 5.2.0, and pip only warns about it."""
+    monkeypatch.setattr("importlib.metadata.version", lambda name: version)
+
+    problem = XttsEngine().setupProblem()
+
+    assert f"set up for transformers 5.18 to 5.20, but this environment has {version}" in (
+        problem
+    )
+    assert "Press Install Model on the Choose Model tab" in problem
+    assert 'pip install "transformers>=5.18,<5.21"' in problem
+
+
+def testNoTransformersAtAllIsLeftToTheMissingModuleCheck(monkeypatch) -> None:
+    def absent(name):
+        raise importlib.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr("importlib.metadata.version", absent)
+
+    assert XttsEngine().setupProblem() is None
 
 
 def testAnIncompatibleLibraryKeepsTheModelFromRunning(monkeypatch) -> None:

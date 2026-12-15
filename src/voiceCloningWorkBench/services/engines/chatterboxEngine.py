@@ -58,9 +58,12 @@ chatterboxInfo = EngineInfo(
     modules=("torch", "chatterbox"),
     installCommand="pip install chatterbox-tts",
     downloadNote=trNoop("The model is about 3 GB and downloads on first use."),
+    # It pins transformers 5.2.0 (XTTS-v2 is installed with 5.18-5.20) and
+    # gradio 6.8.0 (F5-TTS needs 6.15 or later).
     installNote=trNoop(
-        "Chatterbox and F5-TTS need different versions of the same library, so "
-        "install only one of the two in this environment."
+        "Chatterbox needs other versions of two libraries than Coqui XTTS-v2 "
+        "(transformers) and F5-TTS (gradio) do, so install it only in an environment "
+        "that has neither of them."
     ),
 )
 
