@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from voiceCloningWorkBench import appConfig
+from voiceCloningWorkBench.services.translationService import tr
 
 donateStyle = f"""
     QPushButton {{
@@ -45,12 +46,13 @@ donateStyle = f"""
 def aboutHtml(year: int | None = None) -> str:
     """The dialog's contents, as rich text."""
     year = datetime.date.today().year if year is None else year
+    source = f'<a href="{appConfig.repoUrl}">{appConfig.appName}</a>'
     return (
         f"<h3>{appConfig.appName}</h3>"
-        f"<p>Version {appConfig.appVersion}</p>"
-        f"<p>Editor: {appConfig.editorName}<br>"
-        f"AI Agent: {appConfig.aiAgentName}</p>"
-        f'<p>Source at <a href="{appConfig.repoUrl}">{appConfig.appName}</a>.</p>'
+        f"<p>{tr('Version {version}').format(version=appConfig.appVersion)}</p>"
+        f"<p>{tr('Editor: {name}').format(name=appConfig.editorName)}<br>"
+        f"{tr('AI Agent: {name}').format(name=appConfig.aiAgentName)}</p>"
+        f"<p>{tr('Source at {link}.').format(link=source)}</p>"
         f"<p>&copy; {year} {appConfig.copyrightHolder}</p>"
     )
 
@@ -60,7 +62,7 @@ class AboutDialog(QDialog):
 
     def __init__(self, text: str | None = None, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle(f"About {appConfig.appName}")
+        self.setWindowTitle(tr("About {app}").format(app=appConfig.appName))
         # Read back by the caller after exec rather than connected to the
         # click, so the browser opens once this dialog has closed instead of
         # behind it.
@@ -79,12 +81,12 @@ class AboutDialog(QDialog):
         layout.addWidget(self.aboutLabel)
         layout.addSpacing(8)
 
-        self.donateButton = QPushButton("Donate")
+        self.donateButton = QPushButton(tr("Donate"))
         self.donateButton.setStyleSheet(donateStyle)
         self.donateButton.setCursor(Qt.CursorShape.PointingHandCursor)
         self.donateButton.clicked.connect(self.onDonateClicked)
 
-        self.closeButton = QPushButton("Close")
+        self.closeButton = QPushButton(tr("Close"))
         self.closeButton.clicked.connect(self.reject)
         # Enter closes the dialog. It must never be the thing that opens a
         # payment page, which is why Donate gives up its auto-default.

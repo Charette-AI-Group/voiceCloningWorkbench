@@ -22,13 +22,6 @@ class ComputeDevice:
     # A GPU can be present but unusable, e.g. when PyTorch has no CUDA build.
     usable: bool = True
 
-    @property
-    def label(self) -> str:
-        if self.kind is DeviceKind.cpu:
-            return f"CPU - {self.name}"
-        memory = f", {self.memoryGb:.0f} GB" if self.memoryGb else ""
-        return f"GPU - {self.name}{memory}"
-
 
 @dataclass(frozen=True)
 class HardwareInfo:

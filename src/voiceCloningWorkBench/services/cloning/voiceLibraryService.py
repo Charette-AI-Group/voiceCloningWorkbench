@@ -11,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 from voiceCloningWorkBench.models.voiceProfile import VoiceProfile, profileFileName
+from voiceCloningWorkBench.services.translationService import tr
 
 logger = logging.getLogger(__name__)
 
@@ -69,5 +70,5 @@ class VoiceLibrary:
         folder = profile.folder.resolve()
         if folder.parent != self.folder.resolve():
             # Never remove anything this library did not create.
-            raise ValueError(f"{folder} is not inside the voice library.")
+            raise ValueError(tr("{path} is not inside the voice library.").format(path=folder))
         shutil.rmtree(folder)

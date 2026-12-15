@@ -7,6 +7,9 @@ A desktop app (PySide6) that clones your voice in four steps, one tab each:
 3. **Train Voice** - the model learns your voice from the recordings you tick.
 4. **Test Voice** - type any text and hear it spoken in your cloned voice; save the result as a WAV.
 
+The interface is in English or French: **Options > Language**. It follows the Windows language
+the first time, and the app restarts to switch.
+
 ## One-time setup
 
 ```powershell
@@ -87,7 +90,7 @@ Everything the app makes lives under `%APPDATA%\Voice Cloning Workbench\`:
 | `workspace\recordings\` | Your takes, as 24 kHz mono WAV files |
 | `workspace\voices\<name>\` | One folder per trained voice: `profile.json`, the joined reference audio, and the model's voice profile |
 | `workspace\samples\` | Everything the Test Voice tab has spoken |
-| `settings.ini` | Your choices: model, device, record length, licence agreements, theme, and the window's last position and size |
+| `settings.ini` | Your choices: model, device, record length, licence agreements, interface language, theme, and the window's last position and size |
 | `voiceCloningWorkbench.log` | The app's log; failures point here |
 | `console.log` | Output from the model libraries when started with `runApp.cmd` |
 
@@ -103,15 +106,40 @@ ruff check src tests
 
 The tests use a fake voice model and fake hardware, so they need neither PyTorch nor a GPU.
 
+## Translations
+
+Every piece of text a user can see goes through `tr()` from `services/translationService.py`;
+the English in the code is the key. The French is in
+`src/voiceCloningWorkBench/resources/translations/fr.json`, and the reading passage in
+`resources/readingScript.fr.txt`. Text defined at module level, before the language is set, is
+marked with `trNoop()` instead and passed through `tr()` where it is shown.
+
+`tests/testServices/testTranslationCatalogue.py` reads the source and fails when a `tr()` string
+has no French, when the French drops or renames a `{placeholder}`, when `fr.json` holds text
+the code no longer uses, or when a label, button or message is given English that bypasses
+`tr()`. So after changing any text: run `pytest`, then add or update the lines it names in
+`fr.json`. Log messages stay in English.
+
+Qt's own text (Yes and No on message boxes, the copy and paste menu) comes from the French
+translations that ship with PySide6.
+
+The user manual is in `docs/manual/` and its French copy in `docs/manual/fr/`, page for page;
+**Help > User Manual** opens the one in the interface language. When you change an English
+page, change its French page too: `tests/testServices/testManualTranslation.py` fails when the
+two differ in sections, steps or table rows, when the French names a button differently from
+`fr.json`, or when a link is broken. To publish the manuals, set `manualUrl` and
+`frenchManualUrl` in `appConfig.py`.
+
 ## Structure
 
 | Layer | Folder | Purpose |
 |-------|--------|---------|
 | Entry | `src/voiceCloningWorkBench/main.py` | Logging, `QApplication`, main window |
 | Config | `src/voiceCloningWorkBench/appConfig.py` | Paths, recording format, defaults, install commands |
+| Resources | `src/voiceCloningWorkBench/resources/` | Reading passages and `translations/fr.json` |
 | UI | `src/voiceCloningWorkBench/ui/` | Widgets and dialogs only |
 | UI: workbench | `ui/workbench/` | The four tabs: `recordView`, `modelView`, `trainView`, `speakView` |
-| Services | `src/voiceCloningWorkBench/services/` | Business logic (no Qt widgets) |
+| Services | `src/voiceCloningWorkBench/services/` | Business logic (no Qt widgets); settings, theme, window position, interface language and restart at the top level |
 | Services: recording | `services/recording/` | Microphone capture, playback, WAV helpers, the takes folder |
 | Services: hardware | `services/hardware/` | CPU/GPU detection (PyTorch, then `nvidia-smi`), on a worker thread |
 | Services: engines | `services/engines/` | One adapter per AI model behind `VoiceEngine`; `engineRegistry` lists them |

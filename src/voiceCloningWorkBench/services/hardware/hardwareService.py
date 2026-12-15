@@ -25,6 +25,7 @@ from voiceCloningWorkBench.models.hardware import (
     HardwareInfo,
     cpuDeviceId,
 )
+from voiceCloningWorkBench.services.translationService import tr
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +71,7 @@ def cpuName() -> str:
                 return str(winreg.QueryValueEx(key, "ProcessorNameString")[0]).strip()
         except OSError:
             pass
-    return platform.processor() or platform.machine() or "Unknown processor"
+    return platform.processor() or platform.machine() or tr("Unknown processor")
 
 
 def parseNvidiaSmi(output: str | None) -> list[tuple[str, float | None]]:
@@ -129,16 +130,22 @@ def detectHardware(
             )
     if torch is None:
         notes.append(
-            "PyTorch is not installed, so no model can run yet. Install it with:\n"
-            + (appConfig.torchCudaInstallCommand if gpus else appConfig.torchCpuInstallCommand)
+            tr("PyTorch is not installed, so no model can run yet. Install it with:\n{command}")
+            .format(
+                command=(
+                    appConfig.torchCudaInstallCommand if gpus else appConfig.torchCpuInstallCommand
+                )
+            )
         )
     elif gpus and not gpus[0].usable:
         notes.append(
-            "An NVIDIA GPU is present but this PyTorch was built without CUDA. To train "
-            "on the GPU, reinstall it with:\n" + appConfig.torchCudaInstallCommand
+            tr(
+                "An NVIDIA GPU is present but this PyTorch was built without CUDA. To train "
+                "on the GPU, reinstall it with:\n{command}"
+            ).format(command=appConfig.torchCudaInstallCommand)
         )
     elif not gpus:
-        notes.append("No NVIDIA GPU was found. Models will run on the CPU, more slowly.")
+        notes.append(tr("No NVIDIA GPU was found. Models will run on the CPU, more slowly."))
 
     return HardwareInfo(
         cpuName=cpu.name,
@@ -148,3 +155,14 @@ def detectHardware(
         devices=(*gpus, cpu),
         notes=tuple(notes),
     )
+
+
+def describeDevice(device: ComputeDevice) -> str:
+    """How a device is named on screen: "GPU - NVIDIA TITAN RTX, 24 GB"."""
+    if device.kind is DeviceKind.cpu:
+        return tr("CPU - {name}").format(name=device.name)
+    if device.memoryGb:
+        return tr("GPU - {name}, {memory} GB").format(
+            name=device.name, memory=f"{device.memoryGb:.0f}"
+        )
+    return tr("GPU - {name}").format(name=device.name)

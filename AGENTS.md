@@ -53,7 +53,7 @@ tests/testServices/testExportCsvService.py
 1. **Never block the GUI thread.** Use `QThread` + signals, or `QThreadPool` + `QRunnable`, for file I/O, network, and heavy computation.
 2. **Main window stays thin.** It composes widgets and connects signals; logic lives in services.
 3. **Prefer typed signals** where practical (`Signal(str)`, not bare `Signal()`).
-4. **User-facing strings** live in UI layer or `appConfig.py` constants—not scattered magic strings.
+4. **User-facing strings** live in UI layer or `appConfig.py` constants—not scattered magic strings. Wrap each in `tr()` (or `trNoop()` at module level) and add its French to `resources/translations/fr.json`; `testTranslationCatalogue.py` fails until you do.
 5. **Resources** (icons, `.ui`, `.qss`) go in `resources/`; paths defined in `appConfig.py`.
 6. **The status bar is for status. Failures go to a dialog.** Views inherit `ReportingView` and call `reportError(title, message)`; the window connects them with `connectView`. Never put a failure on the bar alone — it shows one line and elides the rest, and the rest is the part that says what to do. A failure that arrives half-said reads as the whole message and sends the reader the wrong way. Guidance that is not a failure ("choose a file first") stays on the bar: a modal box for a nudge teaches people to dismiss modal boxes.
 

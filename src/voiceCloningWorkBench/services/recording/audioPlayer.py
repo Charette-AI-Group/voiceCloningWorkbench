@@ -7,6 +7,8 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QUrl, Signal
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 
+from voiceCloningWorkBench.services.translationService import tr
+
 
 class AudioPlayer(QObject):
     """One player shared by the whole window, so only one sound plays at once."""
@@ -54,10 +56,9 @@ class AudioPlayer(QObject):
     def onError(self, error: QMediaPlayer.Error, message: str) -> None:
         if error == QMediaPlayer.Error.NoError:
             return
-        name = self.currentPath.name if self.currentPath else "the file"
-        advice = (
-            " It may have been moved or deleted."
-            if error == QMediaPlayer.Error.ResourceError
-            else ""
-        )
-        self.playbackFailed.emit(f"Could not play {name}: {message or error.name}.{advice}")
+        name = self.currentPath.name if self.currentPath else tr("the file")
+        if error == QMediaPlayer.Error.ResourceError:
+            text = tr("Could not play {name}: {reason}. It may have been moved or deleted.")
+        else:
+            text = tr("Could not play {name}: {reason}.")
+        self.playbackFailed.emit(text.format(name=name, reason=message or error.name))

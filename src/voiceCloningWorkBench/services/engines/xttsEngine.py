@@ -14,6 +14,7 @@ from voiceCloningWorkBench.services.engines.voiceEngine import (
     installedVersion,
     splitIntoChunks,
 )
+from voiceCloningWorkBench.services.translationService import tr, trNoop
 
 modelName = "tts_models/multilingual/multi-dataset/xtts_v2"
 # coqui-tts 0.28 was released against transformers 5.18-5.20. Later releases
@@ -29,35 +30,35 @@ conditioningFileName = "xttsConditioning.pt"
 xttsInfo = EngineInfo(
     engineId="xtts-v2",
     displayName="Coqui XTTS-v2",
-    summary=(
+    summary=trNoop(
         "Clones a voice from as little as 6 seconds and speaks 17 languages. Every "
         "selected take contributes to the voice, so several minutes of varied speech "
         "give the most faithful result."
     ),
     languages=(
-        ("en", "English"),
-        ("fr", "French"),
-        ("es", "Spanish"),
-        ("de", "German"),
-        ("it", "Italian"),
-        ("pt", "Portuguese"),
-        ("pl", "Polish"),
-        ("tr", "Turkish"),
-        ("ru", "Russian"),
-        ("nl", "Dutch"),
-        ("cs", "Czech"),
-        ("ar", "Arabic"),
-        ("zh-cn", "Chinese"),
-        ("hu", "Hungarian"),
-        ("ko", "Korean"),
-        ("ja", "Japanese"),
-        ("hi", "Hindi"),
+        ("en", trNoop("English")),
+        ("fr", trNoop("French")),
+        ("es", trNoop("Spanish")),
+        ("de", trNoop("German")),
+        ("it", trNoop("Italian")),
+        ("pt", trNoop("Portuguese")),
+        ("pl", trNoop("Polish")),
+        ("tr", trNoop("Turkish")),
+        ("ru", trNoop("Russian")),
+        ("nl", trNoop("Dutch")),
+        ("cs", trNoop("Czech")),
+        ("ar", trNoop("Arabic")),
+        ("zh-cn", trNoop("Chinese")),
+        ("hu", trNoop("Hungarian")),
+        ("ko", trNoop("Korean")),
+        ("ja", trNoop("Japanese")),
+        ("hi", trNoop("Hindi")),
     ),
     defaultLanguage="en",
     minSeconds=6,
     recommendedSeconds=60,
-    referenceNote="Uses up to 60 seconds of each selected take.",
-    licenseName="Coqui Public Model License (non-commercial use only)",
+    referenceNote=trNoop("Uses up to 60 seconds of each selected take."),
+    licenseName=trNoop("Coqui Public Model License (non-commercial use only)"),
     licenseUrl="https://coqui.ai/cpml",
     requiresLicenseAgreement=True,
     # coqui-tts will not even import without torchcodec on PyTorch 2.9 and
@@ -65,7 +66,7 @@ xttsInfo = EngineInfo(
     # 0.28 imports six without declaring it.
     modules=("torch", "torchcodec", "six", "TTS"),
     installCommand=f'pip install "coqui-tts[codec]" six "transformers{transformersRange}"',
-    downloadNote="The model is about 1.9 GB and downloads on first use.",
+    downloadNote=trNoop("The model is about 1.9 GB and downloads on first use."),
 )
 
 
@@ -107,11 +108,14 @@ class XttsEngine(VoiceEngine):
         if version is None or version < firstBrokenTransformers:
             return None
         shown = ".".join(str(number) for number in version)
-        return (
-            f"{self.info.displayName} cannot speak with transformers {shown}, which changed "
-            "something it relies on. In a terminal, in the project folder with the "
-            f'environment activated, run:\n\npip install "transformers{transformersRange}"\n\n'
-            "Then restart the app."
+        return tr(
+            "{model} cannot speak with transformers {version}, which changed something it "
+            "relies on. In a terminal, in the project folder with the environment activated, "
+            "run:\n\n{command}\n\nThen restart the app."
+        ).format(
+            model=self.info.displayName,
+            version=shown,
+            command=f'pip install "transformers{transformersRange}"',
         )
 
     def buildVoice(
@@ -124,7 +128,7 @@ class XttsEngine(VoiceEngine):
     ) -> dict[str, str]:
         import torch
 
-        context.report("Learning your voice from each take...")
+        context.report(tr("Learning your voice from each take..."))
         # What Xtts.get_conditioning_latents does, minus its file loading:
         # that goes through torchaudio.load, which since torchaudio 2.9 needs
         # torchcodec and FFmpeg's DLLs just to read a WAV. The settings are the
@@ -175,7 +179,10 @@ class XttsEngine(VoiceEngine):
         for index, chunk in enumerate(chunks, start=1):
             context.checkCancelled()
             percent = (index - 1) * 100 // len(chunks)
-            context.report(f"Speaking part {index} of {len(chunks)}...", percent)
+            context.report(
+                tr("Speaking part {index} of {count}...").format(index=index, count=len(chunks)),
+                percent,
+            )
             result = self.model.inference(
                 chunk,
                 language,

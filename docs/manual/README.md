@@ -1,5 +1,7 @@
 # Voice Cloning Workbench — user manual
 
+*Ce manuel en français : [fr/README.md](fr/README.md)*
+
 Voice Cloning Workbench makes a copy of your voice with an AI model and lets you hear it say
 anything you type. You work through four tabs, left to right:
 
@@ -12,6 +14,17 @@ anything you type. You work through four tabs, left to right:
 | 4 | [Test your voice](test-your-voice.md) | Typing text and hearing it in your voice |
 
 Only clone your own voice, or the voice of someone who has agreed to it.
+
+## Language
+
+The app is in English or French. Choose under **Options > Language** (each language is listed
+in its own name: **English**, **Français**). The app restarts to switch: choose **Restart Now**,
+or **Later** to switch the next time you start it. The first time, it uses the language Windows
+is in.
+
+In French, the text to read aloud on **1. Record Voice** is in French too, and a model that speaks
+French starts with French chosen on **3. Train Voice**. To clone a voice for speaking French,
+record in French.
 
 ## The short version
 

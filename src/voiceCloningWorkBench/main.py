@@ -10,7 +10,7 @@ import sys
 from PySide6.QtWidgets import QApplication
 
 from voiceCloningWorkBench import appConfig
-from voiceCloningWorkBench.services import themeService
+from voiceCloningWorkBench.services import restartService, themeService, translationService
 from voiceCloningWorkBench.ui.mainWindow import MainWindow
 
 
@@ -49,11 +49,16 @@ def main() -> int:
     app.setOrganizationName(appConfig.organizationName)
     # Follows Windows unless the user picked an override under Help > Theme.
     themeService.applyTheme(themeService.loadTheme())
+    # Before any window exists: every label is created in this language.
+    translationService.setLanguage(translationService.loadLanguage())
 
     mainWindow = MainWindow()
     mainWindow.show()
 
     exitCode = app.exec()
+    if mainWindow.restartRequested:
+        # The language changed under Options > Language.
+        restartService.relaunch()
     if mainWindow.jobStillRunning:
         # A model was still downloading or loading and cannot be interrupted.
         # Letting Python tear down a running QThread aborts with a crash

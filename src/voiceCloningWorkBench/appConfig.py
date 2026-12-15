@@ -39,6 +39,12 @@ manualPath = projectRoot / "docs" / "manual" / "README.md"
 # address that 404s and a wait to discover it.
 #     manualUrl = f"{repoUrl}/blob/main/docs/manual/README.md"
 manualUrl = ""
+# The French manual, opened when the interface is in French. Its published
+# copy is opt-in the same way, and with none the local French copy is used
+# rather than the English one online.
+#     frenchManualUrl = f"{repoUrl}/blob/main/docs/manual/fr/README.md"
+frenchManualPath = projectRoot / "docs" / "manual" / "fr" / "README.md"
+frenchManualUrl = ""
 # How long to wait for the published copy before falling back to the local one.
 manualTimeoutSeconds = 3.0
 
@@ -61,6 +67,10 @@ samplesDir = workspaceDir / "samples"
 
 # Text shown on the Record tab for the user to read aloud.
 readingScriptPath = resourcesDir / "readingScript.txt"
+# The text to read aloud, per interface language; English when one is missing.
+readingScriptPaths = {"en": readingScriptPath, "fr": resourcesDir / "readingScript.fr.txt"}
+# One JSON file of translations per interface language other than English.
+translationsDir = resourcesDir / "translations"
 
 # Recording format. 24 kHz mono 16-bit is what the cloning models resample to
 # anyway, so recording at it wastes nothing and keeps files small.

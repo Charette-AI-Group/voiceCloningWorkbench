@@ -19,6 +19,7 @@ from voiceCloningWorkBench.models.hardware import (
     HardwareInfo,
     cpuDeviceId,
 )
+from voiceCloningWorkBench.services import translationService
 from voiceCloningWorkBench.services.engines.voiceEngine import VoiceEngine
 from voiceCloningWorkBench.services.hardware import hardwareService
 from voiceCloningWorkBench.services.recording.wavFile import readRecording, writeWav
@@ -36,6 +37,19 @@ def qapp() -> QApplication:
 def isolatedSettings(tmp_path, monkeypatch):
     """Keep tests out of the real %APPDATA% settings file."""
     monkeypatch.setattr(appConfig, "settingsFile", tmp_path / "settings.ini")
+
+
+@pytest.fixture(autouse=True)
+def englishInterface(qapp, monkeypatch):
+    """Tests read English text, whatever language this Windows is in.
+
+    The active language is module state, so a test that switches to French
+    must not leave the next one in it.
+    """
+    monkeypatch.setattr(translationService, "systemLanguage", lambda: "en")
+    translationService.setLanguage("en")
+    yield
+    translationService.setLanguage("en")
 
 
 @pytest.fixture(autouse=True)

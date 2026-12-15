@@ -7,7 +7,8 @@ import urllib.error
 import pytest
 
 from voiceCloningWorkBench import appConfig
-from voiceCloningWorkBench.services.manualService import ManualService
+from voiceCloningWorkBench.services.manualService import ManualService, manualFor
+from voiceCloningWorkBench.services.manualWorker import ManualWorker
 
 publishedUrl = "https://example.invalid/manual"
 
@@ -104,3 +105,32 @@ def testAMalformedUrlIsAlsoJustAnAnswer() -> None:
         raise ValueError("unknown url type")
 
     assert not ManualService(opener).isOnlineCopyAvailable("not-a-url")
+
+
+def testTheFrenchInterfaceGetsTheFrenchManual() -> None:
+    french = manualFor("fr")
+
+    assert french.path == appConfig.frenchManualPath
+    assert french.path.exists()
+    assert manualFor("en").path == appConfig.manualPath
+
+
+def testEachLanguageIsPublishedSeparately(monkeypatch) -> None:
+    """English online is no answer for a French reader with a French copy on disk."""
+    monkeypatch.setattr(appConfig, "manualUrl", publishedUrl)
+    monkeypatch.setattr(appConfig, "frenchManualUrl", "")
+
+    assert manualFor("en").url == publishedUrl
+    assert manualFor("fr").url == ""
+
+
+def testTheWorkerAsksAboutTheAddressItWasGiven(qapp) -> None:
+    seen: list = []
+    worker = ManualWorker(ManualService(openerReturning(200, seen)), url=publishedUrl)
+    answers: list[bool] = []
+    worker.resolved.connect(answers.append)
+
+    worker.run()
+
+    assert seen[0][0] == publishedUrl
+    assert answers == [True]

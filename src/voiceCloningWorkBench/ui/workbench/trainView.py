@@ -19,8 +19,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from voiceCloningWorkBench.models.engineInfo import EngineInfo
 from voiceCloningWorkBench.models.recording import Recording
 from voiceCloningWorkBench.models.voiceProfile import TrainingRequest, VoiceProfile
+from voiceCloningWorkBench.services import translationService
 from voiceCloningWorkBench.services.cloning import workbenchSettings
 from voiceCloningWorkBench.services.cloning.voiceCloningService import (
     readinessProblem,
@@ -36,9 +38,16 @@ from voiceCloningWorkBench.services.recording.recordingService import (
     formatDuration,
     totalSeconds,
 )
+from voiceCloningWorkBench.services.translationService import tr, trNoop
 from voiceCloningWorkBench.ui.widgets.reportingView import ReportingView
 
-defaultVoiceName = "My Voice"
+defaultVoiceName = trNoop("My Voice")
+
+
+def preferredLanguage(info: EngineInfo) -> str:
+    """The interface language when the model speaks it, else the model's default."""
+    active = translationService.activeLanguage
+    return active if active in dict(info.languages) else info.defaultLanguage
 
 
 class TrainView(ReportingView):
@@ -56,7 +65,7 @@ class TrainView(ReportingView):
         self.controller = controller
         self.engine: VoiceEngine | None = None
         self.deviceId = "cpu"
-        self.deviceLabel = "CPU"
+        self.deviceLabel = tr("CPU")
         # The job thread is shared with the Test tab; only our own job's
         # progress and Cancel button belong here.
         self.currentJobIsOurs = False
@@ -71,33 +80,33 @@ class TrainView(ReportingView):
 
     def buildSetupColumn(self) -> QVBoxLayout:
         column = QVBoxLayout()
-        summaryGroup = QGroupBox("Model And Hardware")
+        summaryGroup = QGroupBox(tr("Model And Hardware"))
         summaryLayout = QVBoxLayout(summaryGroup)
         self.summaryLabel = QLabel()
         self.summaryLabel.setObjectName("trainSummaryLabel")
         self.summaryLabel.setWordWrap(True)
         summaryLayout.addWidget(self.summaryLabel)
-        summaryLayout.addWidget(QLabel("Change these on the Choose Model tab."))
+        summaryLayout.addWidget(QLabel(tr("Change these on the Choose Model tab.")))
         column.addWidget(summaryGroup)
 
-        voiceGroup = QGroupBox("New Voice")
+        voiceGroup = QGroupBox(tr("New Voice"))
         form = QFormLayout(voiceGroup)
-        self.voiceNameEdit = QLineEdit(defaultVoiceName)
+        self.voiceNameEdit = QLineEdit(tr(defaultVoiceName))
         self.voiceNameEdit.setObjectName("voiceNameEdit")
         self.languageCombo = QComboBox()
         self.languageCombo.setObjectName("trainLanguageCombo")
-        form.addRow("Voice Name", self.voiceNameEdit)
-        form.addRow("Language You Spoke", self.languageCombo)
+        form.addRow(tr("Voice Name"), self.voiceNameEdit)
+        form.addRow(tr("Language You Spoke"), self.languageCombo)
         column.addWidget(voiceGroup)
 
-        recordingsGroup = QGroupBox("Recordings To Learn From")
+        recordingsGroup = QGroupBox(tr("Recordings To Learn From"))
         recordingsLayout = QVBoxLayout(recordingsGroup)
         self.recordingsList = QListWidget()
         self.recordingsList.setObjectName("trainRecordingsList")
         recordingsLayout.addWidget(self.recordingsList, 1)
         selectRow = QHBoxLayout()
-        self.selectAllButton = QPushButton("Select All")
-        self.selectNoneButton = QPushButton("Select None")
+        self.selectAllButton = QPushButton(tr("Select All"))
+        self.selectNoneButton = QPushButton(tr("Select None"))
         selectRow.addWidget(self.selectAllButton)
         selectRow.addWidget(self.selectNoneButton)
         selectRow.addStretch()
@@ -110,12 +119,12 @@ class TrainView(ReportingView):
         return column
 
     def buildProgressGroup(self) -> QGroupBox:
-        group = QGroupBox("Training")
+        group = QGroupBox(tr("Training"))
         layout = QVBoxLayout(group)
         buttonRow = QHBoxLayout()
-        self.trainButton = QPushButton("Train Voice")
+        self.trainButton = QPushButton(tr("Train Voice"))
         self.trainButton.setObjectName("trainButton")
-        self.cancelButton = QPushButton("Cancel")
+        self.cancelButton = QPushButton(tr("Cancel"))
         self.cancelButton.setObjectName("cancelTrainButton")
         buttonRow.addWidget(self.trainButton)
         buttonRow.addWidget(self.cancelButton)
@@ -134,7 +143,7 @@ class TrainView(ReportingView):
         self.logView.setObjectName("trainLogView")
         self.logView.setReadOnly(True)
         layout.addWidget(self.logView, 1)
-        note = QLabel("Only clone your own voice, or a voice whose owner has agreed to it.")
+        note = QLabel(tr("Only clone your own voice, or a voice whose owner has agreed to it."))
         note.setWordWrap(True)
         layout.addWidget(note)
         return group
@@ -160,18 +169,22 @@ class TrainView(ReportingView):
         self.engine = engine
         self.deviceId = deviceId
         self.deviceLabel = deviceLabel
-        self.summaryLabel.setText(f"{engine.info.displayName}, running on the {deviceLabel}.")
+        self.summaryLabel.setText(
+            tr("{model}, running on the {device}.").format(
+                model=engine.info.displayName, device=deviceLabel
+            )
+        )
         if engineChanged:
             self.fillLanguages(engine)
         self.updateReadiness()
 
     def fillLanguages(self, engine: VoiceEngine) -> None:
         info = engine.info
-        saved = workbenchSettings.loadLanguage(info.engineId, info.defaultLanguage)
+        saved = workbenchSettings.loadLanguage(info.engineId, preferredLanguage(info))
         self.languageCombo.blockSignals(True)
         self.languageCombo.clear()
         for code, name in info.languages:
-            self.languageCombo.addItem(name, code)
+            self.languageCombo.addItem(tr(name), code)
         index = self.languageCombo.findData(saved)
         self.languageCombo.setCurrentIndex(index if index >= 0 else 0)
         self.languageCombo.blockSignals(False)
@@ -241,14 +254,20 @@ class TrainView(ReportingView):
         if self.engine is not None:
             info = self.engine.info
             self.selectionLabel.setText(
-                f"Selected: {formatDuration(totalSeconds(selected))}. {info.displayName} needs "
-                f"at least {formatDuration(info.minSeconds)} and works best with "
-                f"{formatDuration(info.recommendedSeconds)} or more."
+                tr(
+                    "Selected: {selected}. {model} needs at least {minimum} and works best "
+                    "with {recommended} or more."
+                ).format(
+                    selected=formatDuration(totalSeconds(selected)),
+                    model=info.displayName,
+                    minimum=formatDuration(info.minSeconds),
+                    recommended=formatDuration(info.recommendedSeconds),
+                )
             )
         problem = None
         if request is not None and self.engine is not None:
             problem = trainingProblem(request, self.engine.info) or self.shortReadiness()
-        self.readinessLabel.setText(problem or "Ready to train.")
+        self.readinessLabel.setText(problem or tr("Ready to train."))
         self.updateButtons()
 
     def shortReadiness(self) -> str | None:
@@ -258,7 +277,7 @@ class TrainView(ReportingView):
         accepted = workbenchSettings.isLicenseAccepted(self.engine.info.engineId)
         if readinessProblem(self.engine, accepted) is None:
             return None
-        return "The model is not ready yet; see the Choose Model tab, or press Train Voice."
+        return tr("The model is not ready yet; see the Choose Model tab, or press Train Voice.")
 
     def updateButtons(self) -> None:
         busy = self.controller.isBusy()
@@ -277,23 +296,29 @@ class TrainView(ReportingView):
             return
         notReady = readinessProblem(self.engine, request.licenseAccepted)
         if notReady:
-            self.reportError("Model Not Ready", notReady)
+            self.reportError(tr("Model Not Ready"), notReady)
             return
         self.logView.clear()
         self.appendLog(
-            f'Training "{request.voiceName.strip()}" with {self.engine.info.displayName} on the '
-            f"{self.deviceLabel}, from {formatDuration(request.totalSeconds)} of recordings."
+            tr(
+                'Training "{name}" with {model} on the {device}, from {duration} of recordings.'
+            ).format(
+                name=request.voiceName.strip(),
+                model=self.engine.info.displayName,
+                device=self.deviceLabel,
+                duration=formatDuration(request.totalSeconds),
+            )
         )
         self.currentJobIsOurs = True
         if not self.controller.startTraining(request):
             self.currentJobIsOurs = False
-            self.reportStatus("Another job is running; wait for it to finish.")
+            self.reportStatus(tr("Another job is running; wait for it to finish."))
             return
-        self.reportStatus("Training...")
+        self.reportStatus(tr("Training..."))
 
     def onCancelClicked(self) -> None:
         self.controller.cancel()
-        self.appendLog("Cancelling after the current step...")
+        self.appendLog(tr("Cancelling after the current step..."))
         self.cancelButton.setEnabled(False)
 
     def onProgressed(self, kind: str, percent: int, message: str) -> None:
@@ -309,22 +334,24 @@ class TrainView(ReportingView):
 
     def onTrainingFinished(self, profile: VoiceProfile) -> None:
         self.finishJob(100)
-        self.reportStatus(f'"{profile.name}" is ready. Try it on the Test Voice tab.')
+        self.reportStatus(
+            tr('"{name}" is ready. Try it on the Test Voice tab.').format(name=profile.name)
+        )
         self.voiceTrained.emit(profile)
 
     def onJobFailed(self, kind: str, title: str, message: str) -> None:
         if kind != trainingJob:
             return
         self.finishJob(0)
-        self.appendLog(f"Failed: {message}")
+        self.appendLog(tr("Failed: {reason}").format(reason=message))
         self.reportError(title, message)
 
     def onJobCancelled(self, kind: str) -> None:
         if kind != trainingJob:
             return
         self.finishJob(0)
-        self.appendLog("Cancelled. Nothing was saved.")
-        self.reportStatus("Training cancelled.")
+        self.appendLog(tr("Cancelled. Nothing was saved."))
+        self.reportStatus(tr("Training cancelled."))
 
     def finishJob(self, percent: int) -> None:
         self.currentJobIsOurs = False

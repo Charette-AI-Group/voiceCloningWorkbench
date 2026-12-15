@@ -12,6 +12,7 @@ import wave
 from pathlib import Path
 
 from voiceCloningWorkBench.models.recording import Recording
+from voiceCloningWorkBench.services.translationService import tr
 
 fullScale = 32768
 int16Width = 2
@@ -121,21 +122,30 @@ def joinTakes(
     the takes cannot be joined or hold no speech.
     """
     if not paths:
-        raise ValueError("No recordings were selected.")
+        raise ValueError(tr("No recordings were selected."))
     params: tuple[int, int] | None = None
     chunks: list[bytes] = []
     for path in paths:
         with wave.open(str(path), "rb") as wav:
             if wav.getsampwidth() != int16Width:
-                raise ValueError(f"{path.name} is not 16-bit audio.")
+                raise ValueError(tr("{name} is not 16-bit audio.").format(name=path.name))
             current = (wav.getnchannels(), wav.getframerate())
             if params is None:
                 params = current
             elif current != params:
                 raise ValueError(
-                    f"{path.name} was recorded in a different format from {paths[0].name} "
-                    f"({current[1]} Hz, {current[0]} channel(s) against {params[1]} Hz, "
-                    f"{params[0]} channel(s)). Untick one of them and try again."
+                    tr(
+                        "{name} was recorded in a different format from {first} ({rate} Hz, "
+                        "{channels} channel(s) against {firstRate} Hz, {firstChannels} "
+                        "channel(s)). Untick one of them and try again."
+                    ).format(
+                        name=path.name,
+                        first=paths[0].name,
+                        rate=current[1],
+                        channels=current[0],
+                        firstRate=params[1],
+                        firstChannels=params[0],
+                    )
                 )
             pcm = wav.readframes(wav.getnframes())
         trimmed = trimSilence(pcm, current[0], current[1], threshold)
@@ -144,8 +154,10 @@ def joinTakes(
     channels, rate = params
     if not chunks:
         raise ValueError(
-            "The selected recordings are silent. Check the microphone level on the "
-            "Record tab and record again."
+            tr(
+                "The selected recordings are silent. Check the microphone level on the "
+                "Record tab and record again."
+            )
         )
     gap = bytes(int(gapSeconds * rate) * channels * int16Width)
     joined = gap.join(chunks)

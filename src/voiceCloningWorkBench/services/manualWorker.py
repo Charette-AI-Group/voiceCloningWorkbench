@@ -25,9 +25,13 @@ class ManualWorker(QThread):
         self,
         manualService: ManualService | None = None,
         parent: object | None = None,
+        url: str | None = None,
     ) -> None:
         super().__init__(parent)
         self.manualService = manualService or ManualService()
+        # None asks about appConfig.manualUrl; the window passes the address
+        # of the manual in the interface language.
+        self.url = url
 
     def run(self) -> None:
-        self.resolved.emit(self.manualService.isOnlineCopyAvailable())
+        self.resolved.emit(self.manualService.isOnlineCopyAvailable(self.url))

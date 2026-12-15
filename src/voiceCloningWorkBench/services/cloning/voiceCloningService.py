@@ -25,6 +25,7 @@ from voiceCloningWorkBench.services.engines import engineRegistry
 from voiceCloningWorkBench.services.engines.voiceEngine import VoiceEngine
 from voiceCloningWorkBench.services.recording.recordingService import formatDuration
 from voiceCloningWorkBench.services.recording.wavFile import joinTakes
+from voiceCloningWorkBench.services.translationService import formatDecimal, tr
 
 logger = logging.getLogger(__name__)
 
@@ -38,17 +39,22 @@ class EngineNotReadyError(Exception):
 def trainingProblem(request: TrainingRequest, info: EngineInfo) -> str | None:
     """What stops this request from being trained, worded for the user."""
     if not request.voiceName.strip():
-        return "Give the voice a name first."
+        return tr("Give the voice a name first.")
     if not request.recordings:
-        return "Select at least one recording to learn from."
+        return tr("Select at least one recording to learn from.")
     if request.totalSeconds < info.minSeconds:
-        return (
-            f"{info.displayName} needs at least {info.minSeconds:g} seconds of speech, and "
-            f"the selected recordings add up to {request.totalSeconds:.1f} seconds. Record "
-            "another take, or select more."
+        return tr(
+            "{model} needs at least {minimum} seconds of speech, and the selected "
+            "recordings add up to {total} seconds. Record another take, or select more."
+        ).format(
+            model=info.displayName,
+            minimum=f"{info.minSeconds:g}",
+            total=formatDecimal(request.totalSeconds),
         )
     if request.language not in dict(info.languages):
-        return f"{info.displayName} does not speak the chosen language. Choose another."
+        return tr("{model} does not speak the chosen language. Choose another.").format(
+            model=info.displayName
+        )
     return None
 
 
@@ -57,27 +63,29 @@ def readinessProblem(engine: VoiceEngine, licenseAccepted: bool) -> str | None:
     info = engine.info
     missing = engine.missingModules()
     if "torch" in missing:
-        return (
+        return tr(
             "PyTorch is not installed, and every voice model needs it. In a terminal, "
             "in the project folder with the environment activated, run:\n\n"
-            f"{appConfig.torchCudaInstallCommand}\n\n"
-            f"(or, with no NVIDIA GPU: {appConfig.torchCpuInstallCommand})\n\n"
-            f"then install the model with: {info.installCommand}\n\nThen restart the app."
+            "{gpuCommand}\n\n(or, with no NVIDIA GPU: {cpuCommand})\n\n"
+            "then install the model with: {modelCommand}\n\nThen restart the app."
+        ).format(
+            gpuCommand=appConfig.torchCudaInstallCommand,
+            cpuCommand=appConfig.torchCpuInstallCommand,
+            modelCommand=info.installCommand,
         )
     if missing:
-        return (
-            f"{info.displayName} is not installed. In a terminal, in the project folder "
-            f"with the environment activated, run:\n\n{info.installCommand}\n\n"
-            "Then restart the app."
-        )
+        return tr(
+            "{model} is not installed. In a terminal, in the project folder with the "
+            "environment activated, run:\n\n{command}\n\nThen restart the app."
+        ).format(model=info.displayName, command=info.installCommand)
     setupProblem = engine.setupProblem()
     if setupProblem:
         return setupProblem
     if info.requiresLicenseAgreement and not licenseAccepted:
-        return (
-            f"{info.displayName} is licensed under the {info.licenseName}. Read it at "
-            f"{info.licenseUrl}, then tick the agreement on the Choose Model tab."
-        )
+        return tr(
+            "{model} is licensed under the {license}. Read it at {url}, then tick the "
+            "agreement on the Choose Model tab."
+        ).format(model=info.displayName, license=tr(info.licenseName), url=info.licenseUrl)
     return None
 
 
@@ -102,7 +110,7 @@ class VoiceCloningService:
             raise ValueError(problem)
         self.ensureReady(engine, request.licenseAccepted)
 
-        context.report("Preparing your recordings...", 5)
+        context.report(tr("Preparing your recordings..."), 5)
         folder = self.library.createVoiceFolder(request.voiceName)
         try:
             profile = self.trainInto(folder, engine, request, context)
@@ -110,7 +118,12 @@ class VoiceCloningService:
             # Half a voice is worse than none: it would be listed and then fail.
             shutil.rmtree(folder, ignore_errors=True)
             raise
-        context.report(f'The voice "{profile.name}" is ready. Try it on the Test Voice tab.', 100)
+        context.report(
+            tr('The voice "{name}" is ready. Try it on the Test Voice tab.').format(
+                name=profile.name
+            ),
+            100,
+        )
         return profile
 
     def trainInto(
@@ -126,10 +139,21 @@ class VoiceCloningService:
         seconds = joinTakes(takes, reference, self.silenceThreshold)
         if seconds < info.minSeconds:
             raise ValueError(
-                f"After trimming the silence, {seconds:.1f} seconds of speech are left and "
-                f"{info.displayName} needs at least {info.minSeconds:g}. Record a longer take."
+                tr(
+                    "After trimming the silence, {seconds} seconds of speech are left and "
+                    "{model} needs at least {minimum}. Record a longer take."
+                ).format(
+                    seconds=formatDecimal(seconds),
+                    model=info.displayName,
+                    minimum=f"{info.minSeconds:g}",
+                )
             )
-        context.report(f"{formatDuration(seconds)} of speech after trimming silence.", 10)
+        context.report(
+            tr("{duration} of speech after trimming silence.").format(
+                duration=formatDuration(seconds)
+            ),
+            10,
+        )
         context.checkCancelled()
 
         self.activate(engine, request.device, context)
@@ -155,7 +179,7 @@ class VoiceCloningService:
     def synthesize(self, request: SynthesisRequest, context: JobContext) -> Path:
         text = request.text.strip()
         if not text:
-            raise ValueError("Type something for the voice to say first.")
+            raise ValueError(tr("Type something for the voice to say first."))
         engine = self.engineLookup(request.profile.engineId)
         self.ensureReady(engine, request.licenseAccepted)
         self.activate(engine, request.device, context)
@@ -164,8 +188,8 @@ class VoiceCloningService:
         request.outputPath.parent.mkdir(parents=True, exist_ok=True)
         engine.synthesize(request.profile, text, request.language, request.outputPath, context)
         if not request.outputPath.exists():
-            raise RuntimeError("The model finished without writing any audio.")
-        context.report(f"Spoken into {request.outputPath.name}.", 100)
+            raise RuntimeError(tr("The model finished without writing any audio."))
+        context.report(tr("Spoken into {name}.").format(name=request.outputPath.name), 100)
         return request.outputPath
 
     def ensureReady(self, engine: VoiceEngine, licenseAccepted: bool) -> None:
@@ -180,7 +204,7 @@ class VoiceCloningService:
         self.activeEngine = engine
         if not engine.isLoadedOn(device):
             engine.load(device, context)
-            context.report(f"{engine.info.displayName} is loaded.")
+            context.report(tr("{model} is loaded.").format(model=engine.info.displayName))
 
     def shutdown(self) -> None:
         if self.activeEngine is not None:

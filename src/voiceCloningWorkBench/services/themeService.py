@@ -12,6 +12,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 
 from voiceCloningWorkBench.services import settingsService
+from voiceCloningWorkBench.services.translationService import trNoop
 
 logger = logging.getLogger(__name__)
 
@@ -20,9 +21,9 @@ lightTheme = "light"
 darkTheme = "dark"
 themeChoices = (systemTheme, lightTheme, darkTheme)
 themeLabels = {
-    systemTheme: "Use &System Theme",
-    lightTheme: "&Light",
-    darkTheme: "&Dark",
+    systemTheme: trNoop("Use &System Theme"),
+    lightTheme: trNoop("&Light"),
+    darkTheme: trNoop("&Dark"),
 }
 
 themeKey = "appearance/theme"

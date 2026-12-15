@@ -20,6 +20,7 @@ from pathlib import Path
 from voiceCloningWorkBench.models.engineInfo import EngineInfo
 from voiceCloningWorkBench.models.voiceProfile import VoiceProfile
 from voiceCloningWorkBench.services.cloning.jobContext import JobContext
+from voiceCloningWorkBench.services.translationService import tr
 
 logger = logging.getLogger(__name__)
 
@@ -62,8 +63,9 @@ class VoiceEngine(ABC):
             return
         self.unload()
         context.report(
-            f"Loading {self.info.displayName} on {device}. "
-            f"{self.info.downloadNote} This can take a few minutes the first time."
+            tr(
+                "Loading {model} on {device}. {note} This can take a few minutes the first time."
+            ).format(model=self.info.displayName, device=device, note=tr(self.info.downloadNote))
         )
         self.loadModel(device, context)
         self.device = device

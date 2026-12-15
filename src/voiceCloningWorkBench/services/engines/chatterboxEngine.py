@@ -9,46 +9,47 @@ from voiceCloningWorkBench.models.engineInfo import EngineInfo
 from voiceCloningWorkBench.models.voiceProfile import VoiceProfile
 from voiceCloningWorkBench.services.cloning.jobContext import JobContext
 from voiceCloningWorkBench.services.engines.voiceEngine import VoiceEngine, splitIntoChunks
+from voiceCloningWorkBench.services.translationService import tr, trNoop
 
 conditionalsFileName = "chatterboxConditionals.pt"
 
 chatterboxInfo = EngineInfo(
     engineId="chatterbox-multilingual",
     displayName="Chatterbox Multilingual (Resemble AI)",
-    summary=(
+    summary=trNoop(
         "Natural, expressive speech in 23 languages from a 10-second sample. Openly "
         "licensed. Everything it says carries an inaudible watermark marking it as "
         "AI-generated."
     ),
     languages=(
-        ("en", "English"),
-        ("fr", "French"),
-        ("es", "Spanish"),
-        ("de", "German"),
-        ("it", "Italian"),
-        ("pt", "Portuguese"),
-        ("nl", "Dutch"),
-        ("da", "Danish"),
-        ("sv", "Swedish"),
-        ("no", "Norwegian"),
-        ("fi", "Finnish"),
-        ("pl", "Polish"),
-        ("ru", "Russian"),
-        ("el", "Greek"),
-        ("tr", "Turkish"),
-        ("ar", "Arabic"),
-        ("he", "Hebrew"),
-        ("hi", "Hindi"),
-        ("ms", "Malay"),
-        ("sw", "Swahili"),
-        ("zh", "Chinese"),
-        ("ja", "Japanese"),
-        ("ko", "Korean"),
+        ("en", trNoop("English")),
+        ("fr", trNoop("French")),
+        ("es", trNoop("Spanish")),
+        ("de", trNoop("German")),
+        ("it", trNoop("Italian")),
+        ("pt", trNoop("Portuguese")),
+        ("nl", trNoop("Dutch")),
+        ("da", trNoop("Danish")),
+        ("sv", trNoop("Swedish")),
+        ("no", trNoop("Norwegian")),
+        ("fi", trNoop("Finnish")),
+        ("pl", trNoop("Polish")),
+        ("ru", trNoop("Russian")),
+        ("el", trNoop("Greek")),
+        ("tr", trNoop("Turkish")),
+        ("ar", trNoop("Arabic")),
+        ("he", trNoop("Hebrew")),
+        ("hi", trNoop("Hindi")),
+        ("ms", trNoop("Malay")),
+        ("sw", trNoop("Swahili")),
+        ("zh", trNoop("Chinese")),
+        ("ja", trNoop("Japanese")),
+        ("ko", trNoop("Korean")),
     ),
     defaultLanguage="en",
     minSeconds=5,
     recommendedSeconds=15,
-    referenceNote=(
+    referenceNote=trNoop(
         "Uses only the first 10 seconds of speech, so put your clearest take first."
     ),
     licenseName="MIT",
@@ -56,8 +57,8 @@ chatterboxInfo = EngineInfo(
     requiresLicenseAgreement=False,
     modules=("torch", "chatterbox"),
     installCommand="pip install chatterbox-tts",
-    downloadNote="The model is about 3 GB and downloads on first use.",
-    installNote=(
+    downloadNote=trNoop("The model is about 3 GB and downloads on first use."),
+    installNote=trNoop(
         "Chatterbox and F5-TTS need different versions of the same library, so "
         "install only one of the two in this environment."
     ),
@@ -87,7 +88,7 @@ class ChatterboxEngine(VoiceEngine):
         language: str,
         context: JobContext,
     ) -> dict[str, str]:
-        context.report("Learning your voice from the first 10 seconds of speech...")
+        context.report(tr("Learning your voice from the first 10 seconds of speech..."))
         self.model.prepare_conditionals(str(reference))
         self.model.conds.save(profileDir / conditionalsFileName)
         return {"conditionalsFile": conditionalsFileName}
@@ -113,7 +114,10 @@ class ChatterboxEngine(VoiceEngine):
         for index, chunk in enumerate(chunks, start=1):
             context.checkCancelled()
             percent = (index - 1) * 100 // len(chunks)
-            context.report(f"Speaking part {index} of {len(chunks)}...", percent)
+            context.report(
+                tr("Speaking part {index} of {count}...").format(index=index, count=len(chunks)),
+                percent,
+            )
             pieces.append(self.model.generate(chunk, language_id=language))
         audio = torch.cat(pieces, dim=-1).squeeze(0).numpy()
         soundfile.write(str(outputPath), audio, self.model.sr)

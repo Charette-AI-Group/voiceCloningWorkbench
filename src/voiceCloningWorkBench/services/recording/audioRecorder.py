@@ -30,6 +30,7 @@ from voiceCloningWorkBench.services.recording.wavFile import (
     readRecording,
     writeWav,
 )
+from voiceCloningWorkBench.services.translationService import tr
 
 logger = logging.getLogger(__name__)
 
@@ -126,15 +127,19 @@ class AudioRecorder(QObject):
         device = findInputDevice(deviceId)
         if device is None:
             self.recordingFailed.emit(
-                "No microphone was found. Plug one in, then press Refresh next to the "
-                "microphone list."
+                tr(
+                    "No microphone was found. Plug one in, then press Refresh next to the "
+                    "microphone list."
+                )
             )
             return
         chosen = chooseFormat(device)
         if chosen is None:
             self.recordingFailed.emit(
-                f"{device.description()} does not offer a format this app can record. "
-                "Choose another microphone."
+                tr(
+                    "{microphone} does not offer a format this app can record. "
+                    "Choose another microphone."
+                ).format(microphone=device.description())
             )
             return
         audioFormat, self.arrivesAsFloat = chosen
@@ -150,9 +155,11 @@ class AudioRecorder(QObject):
         if stream is None or source.error() != QtAudio.Error.NoError:
             source.deleteLater()
             self.recordingFailed.emit(
-                f"Could not open {device.description()} ({source.error().name}). "
-                "Another application may be using it, or Windows may be blocking "
-                "microphone access: check Settings > Privacy & security > Microphone."
+                tr(
+                    "Could not open {microphone} ({error}). Another application may be "
+                    "using it, or Windows may be blocking microphone access: check "
+                    "Settings > Privacy & security > Microphone."
+                ).format(microphone=device.description(), error=source.error().name)
             )
             return
         self.source = source
@@ -202,14 +209,18 @@ class AudioRecorder(QObject):
         if error != QtAudio.Error.NoError:
             logger.warning("Microphone stopped with %s", error.name)
             self.finish(
-                f"The microphone stopped unexpectedly ({error.name}). Check it is still "
-                "connected and record again."
+                tr(
+                    "The microphone stopped unexpectedly ({error}). Check it is still "
+                    "connected and record again."
+                ).format(error=error.name)
             )
         elif time.monotonic() - self.lastDataAt > stallSeconds:
             logger.warning("No audio for %.0f s", stallSeconds)
             self.finish(
-                "The microphone stopped sending sound. Check it is still connected, "
-                "or choose another one, and record again."
+                tr(
+                    "The microphone stopped sending sound. Check it is still connected, "
+                    "or choose another one, and record again."
+                )
             )
 
     def stop(self) -> None:
@@ -233,12 +244,18 @@ class AudioRecorder(QObject):
         if not pcm or self.outputPath is None:
             self.recordingFailed.emit(
                 failure
-                or "Nothing was recorded. Check that the right microphone is chosen and "
-                "that it is not muted."
+                or tr(
+                    "Nothing was recorded. Check that the right microphone is chosen and "
+                    "that it is not muted."
+                )
             )
             return
         if failure:
-            self.recordingFailed.emit(f"{failure}\n\nWhat was recorded before that has been kept.")
+            self.recordingFailed.emit(
+                tr("{reason}\n\nWhat was recorded before that has been kept.").format(
+                    reason=failure
+                )
+            )
         runInBackground(
             saveTake,
             self.outputPath,
@@ -251,5 +268,7 @@ class AudioRecorder(QObject):
 
     def onSaveFailed(self, message: str) -> None:
         self.recordingFailed.emit(
-            f"The recording could not be saved to {self.outputPath}.\n\n{message}"
+            tr("The recording could not be saved to {path}.\n\n{reason}").format(
+                path=self.outputPath, reason=message
+            )
         )

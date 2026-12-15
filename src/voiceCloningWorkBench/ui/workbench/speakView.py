@@ -37,12 +37,16 @@ from voiceCloningWorkBench.services.cloning.voiceLibraryService import (
 from voiceCloningWorkBench.services.engines import engineRegistry
 from voiceCloningWorkBench.services.recording.audioPlayer import AudioPlayer
 from voiceCloningWorkBench.services.recording.recordingService import formatDuration
+from voiceCloningWorkBench.services.translationService import tr, trNoop
 from voiceCloningWorkBench.ui.widgets.reportingView import ReportingView
 
-sampleText = (
+sampleText = trNoop(
     "Hello! This is my cloned voice. I wonder whether anyone will notice the "
     "difference when I read the news tomorrow morning."
 )
+
+
+speakShortcut = QKeySequence("Ctrl+Return")
 
 
 def engineInfoFor(engineId: str) -> EngineInfo | None:
@@ -77,14 +81,14 @@ class SpeakView(ReportingView):
     # Building ------------------------------------------------------------
 
     def buildVoiceGroup(self) -> QGroupBox:
-        group = QGroupBox("Voice")
+        group = QGroupBox(tr("Voice"))
         layout = QVBoxLayout(group)
         row = QHBoxLayout()
         self.voiceCombo = QComboBox()
         self.voiceCombo.setObjectName("voiceCombo")
         row.addWidget(self.voiceCombo, 1)
-        self.refreshVoicesButton = QPushButton("Refresh")
-        self.deleteVoiceButton = QPushButton("Delete Voice")
+        self.refreshVoicesButton = QPushButton(tr("Refresh"))
+        self.deleteVoiceButton = QPushButton(tr("Delete Voice"))
         self.deleteVoiceButton.setObjectName("deleteVoiceButton")
         row.addWidget(self.refreshVoicesButton)
         row.addWidget(self.deleteVoiceButton)
@@ -96,28 +100,31 @@ class SpeakView(ReportingView):
         form = QFormLayout()
         self.languageCombo = QComboBox()
         self.languageCombo.setObjectName("testLanguageCombo")
-        form.addRow("Speak In", self.languageCombo)
+        form.addRow(tr("Speak In"), self.languageCombo)
         layout.addLayout(form)
         return group
 
     def buildTextGroup(self) -> QGroupBox:
-        group = QGroupBox("Text To Speak")
+        group = QGroupBox(tr("Text To Speak"))
         layout = QVBoxLayout(group)
-        self.textEdit = QPlainTextEdit(sampleText)
+        self.textEdit = QPlainTextEdit(tr(sampleText))
         self.textEdit.setObjectName("textEdit")
-        self.textEdit.setPlaceholderText("Type something for your voice to say...")
+        self.textEdit.setPlaceholderText(tr("Type something for your voice to say..."))
         layout.addWidget(self.textEdit, 1)
 
         buttonRow = QHBoxLayout()
-        self.speakButton = QPushButton("Speak")
+        self.speakButton = QPushButton(tr("Speak"))
         self.speakButton.setObjectName("speakButton")
-        self.speakButton.setToolTip("Ctrl+Enter")
-        self.cancelButton = QPushButton("Cancel")
+        # Qt names the keys in the interface language ("Entrée" in French).
+        self.speakButton.setToolTip(
+            speakShortcut.toString(QKeySequence.SequenceFormat.NativeText)
+        )
+        self.cancelButton = QPushButton(tr("Cancel"))
         self.cancelButton.setObjectName("cancelSpeakButton")
-        self.playButton = QPushButton("Play Again")
+        self.playButton = QPushButton(tr("Play Again"))
         self.playButton.setObjectName("playAgainButton")
-        self.stopButton = QPushButton("Stop")
-        self.saveButton = QPushButton("Save As...")
+        self.stopButton = QPushButton(tr("Stop"))
+        self.saveButton = QPushButton(tr("Save As..."))
         self.saveButton.setObjectName("saveSampleButton")
         for button in (
             self.speakButton,
@@ -146,7 +153,7 @@ class SpeakView(ReportingView):
         self.refreshVoicesButton.clicked.connect(lambda: self.refreshVoices())
         self.deleteVoiceButton.clicked.connect(self.onDeleteVoiceClicked)
         self.speakButton.clicked.connect(self.onSpeakClicked)
-        QShortcut(QKeySequence("Ctrl+Return"), self.textEdit, self.onSpeakClicked)
+        QShortcut(speakShortcut, self.textEdit, self.onSpeakClicked)
         self.cancelButton.clicked.connect(self.controller.cancel)
         self.playButton.clicked.connect(self.onPlayClicked)
         self.stopButton.clicked.connect(self.player.stop)
@@ -187,19 +194,24 @@ class SpeakView(ReportingView):
         self.languageCombo.clear()
         if profile is None:
             self.voiceDetails.setText(
-                "No voices yet. Record your voice, then train one on the Train Voice tab."
+                tr("No voices yet. Record your voice, then train one on the Train Voice tab.")
             )
             self.updateButtons()
             return
         info = engineInfoFor(profile.engineId)
         engineName = info.displayName if info else profile.engineId
+        date, _separator, time = profile.createdAt.partition("T")
         self.voiceDetails.setText(
-            f"{engineName}, learnt from {formatDuration(profile.referenceSeconds)} of speech "
-            f"on {profile.createdAt.replace('T', ' at ')}."
+            tr("{model}, learnt from {duration} of speech on {date} at {time}.").format(
+                model=engineName,
+                duration=formatDuration(profile.referenceSeconds),
+                date=date,
+                time=time,
+            )
         )
         languages = info.languages if info else ((profile.language, profile.language),)
         for code, name in languages:
-            self.languageCombo.addItem(name, code)
+            self.languageCombo.addItem(tr(name), code)
         index = self.languageCombo.findData(profile.language)
         self.languageCombo.setCurrentIndex(max(0, index))
         self.updateButtons()
@@ -210,33 +222,38 @@ class SpeakView(ReportingView):
             return
         answer = QMessageBox.question(
             self,
-            "Delete Voice",
-            f'Delete the voice "{profile.name}"? Your recordings are kept, but the voice '
-            "would have to be trained again.",
+            tr("Delete Voice"),
+            tr(
+                'Delete the voice "{name}"? Your recordings are kept, but the voice '
+                "would have to be trained again."
+            ).format(name=profile.name),
         )
         if answer != QMessageBox.StandardButton.Yes:
             return
         try:
             self.library.deleteVoice(profile)
         except (OSError, ValueError) as exc:
-            self.reportError("Delete Voice", f"Could not delete {profile.folder}.\n\n{exc}")
+            self.reportError(
+                tr("Delete Voice"),
+                tr("Could not delete {path}.\n\n{reason}").format(path=profile.folder, reason=exc),
+            )
             return
         self.refreshVoices()
-        self.reportStatus(f'Deleted the voice "{profile.name}".')
+        self.reportStatus(tr('Deleted the voice "{name}".').format(name=profile.name))
 
     # Speaking ------------------------------------------------------------
 
     def onSpeakClicked(self) -> None:
         profile = self.selectedVoice()
         if profile is None:
-            self.reportStatus("Train a voice first, on the Train Voice tab.")
+            self.reportStatus(tr("Train a voice first, on the Train Voice tab."))
             return
         text = self.textEdit.toPlainText().strip()
         if not text:
-            self.reportStatus("Type something for the voice to say.")
+            self.reportStatus(tr("Type something for the voice to say."))
             return
         if self.controller.isBusy():
-            self.reportStatus("Another job is running; wait for it to finish.")
+            self.reportStatus(tr("Another job is running; wait for it to finish."))
             return
         request = SynthesisRequest(
             profile=profile,
@@ -249,7 +266,7 @@ class SpeakView(ReportingView):
         self.player.stop()
         self.currentJobIsOurs = True
         self.controller.startSynthesis(request)
-        self.reportStatus(f'Speaking as "{profile.name}"...')
+        self.reportStatus(tr('Speaking as "{name}"...').format(name=profile.name))
 
     def onProgressed(self, kind: str, percent: int, message: str) -> None:
         if kind != synthesisJob:
@@ -264,9 +281,9 @@ class SpeakView(ReportingView):
     def onSynthesisFinished(self, path: str) -> None:
         self.finishJob(100)
         self.lastSample = Path(path)
-        self.outputLabel.setText(f"Last sample: {self.lastSample}")
+        self.outputLabel.setText(tr("Last sample: {path}").format(path=self.lastSample))
         self.player.play(self.lastSample)
-        self.reportStatus("Playing the sample.")
+        self.reportStatus(tr("Playing the sample."))
         self.updateButtons()
 
     def onJobFailed(self, kind: str, title: str, message: str) -> None:
@@ -279,7 +296,7 @@ class SpeakView(ReportingView):
         if kind != synthesisJob:
             return
         self.finishJob(0)
-        self.reportStatus("Speaking cancelled.")
+        self.reportStatus(tr("Speaking cancelled."))
 
     def finishJob(self, percent: int) -> None:
         self.currentJobIsOurs = False
@@ -296,9 +313,9 @@ class SpeakView(ReportingView):
             return
         target, _filter = QFileDialog.getSaveFileName(
             self,
-            "Save Sample As",
+            tr("Save Sample As"),
             str(Path.home() / self.lastSample.name),
-            "WAV Audio (*.wav)",
+            tr("WAV Audio (*.wav)"),
         )
         if not target:
             return
@@ -306,9 +323,12 @@ class SpeakView(ReportingView):
             shutil.copyfile,
             self.lastSample,
             Path(target),
-            onSuccess=lambda _result: self.reportStatus(f"Saved {target}."),
+            onSuccess=lambda _result: self.reportStatus(tr("Saved {path}.").format(path=target)),
             onFailure=lambda message: self.reportError(
-                "Save Sample", f"Could not save the sample to {target}.\n\n{message}"
+                tr("Save Sample"),
+                tr("Could not save the sample to {path}.\n\n{reason}").format(
+                    path=target, reason=message
+                ),
             ),
         )
 

@@ -20,37 +20,40 @@ from voiceCloningWorkBench.services.cloning.voiceCloningService import (
     EngineNotReadyError,
     VoiceCloningService,
 )
+from voiceCloningWorkBench.services.translationService import tr, trNoop
 
 logger = logging.getLogger(__name__)
 
 trainingJob = "training"
 synthesisJob = "synthesis"
-failureTitles = {trainingJob: "Training Failed", synthesisJob: "Speaking Failed"}
+failureTitles = {trainingJob: trNoop("Training Failed"), synthesisJob: trNoop("Speaking Failed")}
 
 
 def describeFailure(exc: BaseException) -> str:
     text = str(exc) or type(exc).__name__
     if "out of memory" in text.lower():
-        return (
+        return tr(
             "The GPU ran out of memory. Close other programs that use the GPU, or choose "
             "the CPU on the Choose Model tab, and try again."
         )
     if isinstance(exc, ModuleNotFoundError) and exc.name:
         # Often one language's extra, e.g. pypinyin for Chinese with XTTS-v2.
         package = exc.name.split(".")[0]
-        return (
-            f"The model needs the Python package '{package}', which is not installed. "
+        return tr(
+            "The model needs the Python package '{package}', which is not installed. "
             "Some languages need an extra package of their own. In a terminal, in the "
-            f"project folder with the environment activated, run:\n\npip install {package}\n\n"
+            "project folder with the environment activated, run:\n\npip install {package}\n\n"
             "Then try again."
-        )
+        ).format(package=package)
     if isinstance(exc, ImportError):
-        return (
-            f"A package the model needs is missing or broken: {text}\n\n"
+        return tr(
+            "A package the model needs is missing or broken: {reason}\n\n"
             "Reinstalling the model package usually fixes this. The details are in the "
-            f"log file:\n{appConfig.logFile}"
-        )
-    return f"{type(exc).__name__}: {text}\n\nThe details are in the log file:\n{appConfig.logFile}"
+            "log file:\n{path}"
+        ).format(reason=text, path=appConfig.logFile)
+    return tr("{error}: {reason}\n\nThe details are in the log file:\n{path}").format(
+        error=type(exc).__name__, reason=text, path=appConfig.logFile
+    )
 
 
 class VoiceJobWorker(QObject):
@@ -95,10 +98,10 @@ class VoiceJobWorker(QObject):
         except JobCancelledError:
             self.jobCancelled.emit(kind)
         except (EngineNotReadyError, ValueError) as exc:
-            self.jobFailed.emit(kind, failureTitles[kind], str(exc))
+            self.jobFailed.emit(kind, tr(failureTitles[kind]), str(exc))
         except Exception as exc:  # noqa: BLE001 - every failure must reach the user
             logger.exception("Voice job %s failed", kind)
-            self.jobFailed.emit(kind, failureTitles[kind], describeFailure(exc))
+            self.jobFailed.emit(kind, tr(failureTitles[kind]), describeFailure(exc))
 
 
 class VoiceJobController(QObject):

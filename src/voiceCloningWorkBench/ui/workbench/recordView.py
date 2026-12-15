@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 
 from voiceCloningWorkBench import appConfig
 from voiceCloningWorkBench.models.recording import DurationUnit, Recording
+from voiceCloningWorkBench.services import translationService
 from voiceCloningWorkBench.services.cloning import workbenchSettings
 from voiceCloningWorkBench.services.recording.audioPlayer import AudioPlayer
 from voiceCloningWorkBench.services.recording.audioRecorder import (
@@ -35,11 +36,12 @@ from voiceCloningWorkBench.services.recording.recordingService import (
     formatDuration,
     totalSeconds,
 )
+from voiceCloningWorkBench.services.translationService import tr, trNoop
 from voiceCloningWorkBench.ui.widgets.reportingView import ReportingView
 
 logger = logging.getLogger(__name__)
 
-unitLabels = {DurationUnit.seconds: "Seconds", DurationUnit.minutes: "Minutes"}
+unitLabels = {DurationUnit.seconds: trNoop("Seconds"), DurationUnit.minutes: trNoop("Minutes")}
 # The meter shows the last 60 dB, which is roughly how loud speech sits.
 meterFloorDb = -60.0
 clippingLevel = 0.99
@@ -53,11 +55,24 @@ def meterPercent(peak: float) -> int:
 
 
 def loadReadingScript() -> str:
+    """The passage to read aloud, in the interface language."""
+    path = appConfig.readingScriptPaths.get(
+        translationService.activeLanguage, appConfig.readingScriptPath
+    )
     try:
-        return appConfig.readingScriptPath.read_text(encoding="utf-8")
+        return path.read_text(encoding="utf-8")
     except OSError as exc:
         logger.warning("Reading script not found: %s", exc)
-        return "Read any text aloud at your normal pace: a book, an article, an email."
+        return tr("Read any text aloud at your normal pace: a book, an article, an email.")
+
+
+def takesSummary(recordings: list[Recording]) -> str:
+    if not recordings:
+        return tr("No recordings yet. Press Record to make one.")
+    duration = formatDuration(totalSeconds(recordings))
+    if len(recordings) == 1:
+        return tr("{duration} in 1 take").format(duration=duration)
+    return tr("{duration} in {count} takes").format(duration=duration, count=len(recordings))
 
 
 class RecordView(ReportingView):
@@ -93,7 +108,7 @@ class RecordView(ReportingView):
         column = QVBoxLayout()
         column.addWidget(self.buildSetupGroup())
         column.addWidget(self.buildTransportGroup())
-        scriptGroup = QGroupBox("Read This Aloud")
+        scriptGroup = QGroupBox(tr("Read This Aloud"))
         scriptLayout = QVBoxLayout(scriptGroup)
         self.scriptView = QPlainTextEdit(loadReadingScript())
         self.scriptView.setObjectName("scriptView")
@@ -106,47 +121,49 @@ class RecordView(ReportingView):
         return column
 
     def buildSetupGroup(self) -> QGroupBox:
-        group = QGroupBox("Microphone And Length")
+        group = QGroupBox(tr("Microphone And Length"))
         layout = QVBoxLayout(group)
 
         inputRow = QHBoxLayout()
-        inputRow.addWidget(QLabel("Microphone"))
+        inputRow.addWidget(QLabel(tr("Microphone")))
         self.inputCombo = QComboBox()
         self.inputCombo.setObjectName("inputCombo")
         inputRow.addWidget(self.inputCombo, 1)
-        self.refreshInputsButton = QPushButton("Refresh")
+        self.refreshInputsButton = QPushButton(tr("Refresh"))
         inputRow.addWidget(self.refreshInputsButton)
         layout.addLayout(inputRow)
 
         durationRow = QHBoxLayout()
-        durationRow.addWidget(QLabel("Record For"))
+        durationRow.addWidget(QLabel(tr("Record For")))
         self.durationSpin = QSpinBox()
         self.durationSpin.setObjectName("durationSpin")
         durationRow.addWidget(self.durationSpin)
         self.unitCombo = QComboBox()
         self.unitCombo.setObjectName("unitCombo")
         for unit, label in unitLabels.items():
-            self.unitCombo.addItem(label, unit)
+            self.unitCombo.addItem(tr(label), unit)
         durationRow.addWidget(self.unitCombo)
         durationRow.addStretch()
         layout.addLayout(durationRow)
 
         hint = QLabel(
-            "Aim for one to three minutes of natural speech in a quiet room. You can "
-            "record several takes; the Train Voice tab lets you choose which to use."
+            tr(
+                "Aim for one to three minutes of natural speech in a quiet room. You can "
+                "record several takes; the Train Voice tab lets you choose which to use."
+            )
         )
         hint.setWordWrap(True)
         layout.addWidget(hint)
         return group
 
     def buildTransportGroup(self) -> QGroupBox:
-        group = QGroupBox("Recording")
+        group = QGroupBox(tr("Recording"))
         layout = QVBoxLayout(group)
 
         buttonRow = QHBoxLayout()
-        self.recordButton = QPushButton("Record")
+        self.recordButton = QPushButton(tr("Record"))
         self.recordButton.setObjectName("recordButton")
-        self.stopButton = QPushButton("Stop")
+        self.stopButton = QPushButton(tr("Stop"))
         self.stopButton.setObjectName("stopButton")
         buttonRow.addWidget(self.recordButton)
         buttonRow.addWidget(self.stopButton)
@@ -163,7 +180,7 @@ class RecordView(ReportingView):
         layout.addWidget(self.progressBar)
 
         meterRow = QHBoxLayout()
-        self.levelLabel = QLabel("Input Level")
+        self.levelLabel = QLabel(tr("Input Level"))
         meterRow.addWidget(self.levelLabel)
         self.levelMeter = QProgressBar()
         self.levelMeter.setObjectName("levelMeter")
@@ -174,7 +191,7 @@ class RecordView(ReportingView):
         return group
 
     def buildTakesGroup(self) -> QGroupBox:
-        group = QGroupBox("Your Recordings")
+        group = QGroupBox(tr("Your Recordings"))
         layout = QVBoxLayout(group)
         self.takesList = QListWidget()
         self.takesList.setObjectName("takesList")
@@ -184,10 +201,10 @@ class RecordView(ReportingView):
         layout.addWidget(self.totalLabel)
 
         buttonRow = QHBoxLayout()
-        self.playButton = QPushButton("Play")
+        self.playButton = QPushButton(tr("Play"))
         self.playButton.setObjectName("playButton")
-        self.stopPlaybackButton = QPushButton("Stop Playback")
-        self.deleteButton = QPushButton("Delete")
+        self.stopPlaybackButton = QPushButton(tr("Stop Playback"))
+        self.deleteButton = QPushButton(tr("Delete"))
         self.deleteButton.setObjectName("deleteButton")
         for button in (self.playButton, self.stopPlaybackButton, self.deleteButton):
             buttonRow.addWidget(button)
@@ -210,7 +227,7 @@ class RecordView(ReportingView):
         self.recorder.levelChanged.connect(self.onLevelChanged)
         self.recorder.recordingSaved.connect(self.onRecordingSaved)
         self.recorder.recordingFailed.connect(
-            lambda message: self.reportError("Recording", message)
+            lambda message: self.reportError(tr("Recording"), message)
         )
 
     # Duration ------------------------------------------------------------
@@ -257,17 +274,21 @@ class RecordView(ReportingView):
         current = self.inputCombo.currentData()
         self.inputCombo.clear()
         for device in listInputDevices():
-            label = f"{device.description} (Default)" if device.isDefault else device.description
+            label = (
+                tr("{name} (Default)").format(name=device.description)
+                if device.isDefault
+                else device.description
+            )
             self.inputCombo.addItem(label, device.deviceId)
             if (current is None and device.isDefault) or device.deviceId == current:
                 self.inputCombo.setCurrentIndex(self.inputCombo.count() - 1)
         if self.inputCombo.count() == 0:
-            self.reportStatus("No microphone found. Plug one in and press Refresh.")
+            self.reportStatus(tr("No microphone found. Plug one in and press Refresh."))
         self.updateControls()
 
     def onRecordClicked(self) -> None:
         if self.inputCombo.count() == 0:
-            self.reportStatus("No microphone found. Plug one in and press Refresh.")
+            self.reportStatus(tr("No microphone found. Plug one in and press Refresh."))
             return
         self.player.stop()
         self.recordingSeconds = self.durationSeconds()
@@ -279,9 +300,9 @@ class RecordView(ReportingView):
 
     def onRecordingChanged(self, recording: bool) -> None:
         if recording:
-            self.reportStatus("Recording - read the text aloud.")
+            self.reportStatus(tr("Recording - read the text aloud."))
         else:
-            self.reportStatus("Saving the recording...")
+            self.reportStatus(tr("Saving the recording..."))
         self.updateControls()
 
     def onElapsedChanged(self, seconds: float) -> None:
@@ -291,12 +312,16 @@ class RecordView(ReportingView):
 
     def onLevelChanged(self, peak: float) -> None:
         self.levelMeter.setValue(meterPercent(peak))
-        self.levelLabel.setText("Too Loud - Move Back" if peak >= clippingLevel else "Input Level")
+        self.levelLabel.setText(
+            tr("Too Loud - Move Back") if peak >= clippingLevel else tr("Input Level")
+        )
 
     def onRecordingSaved(self, recording: Recording) -> None:
         self.refreshRecordings(select=recording.path.name)
         self.reportStatus(
-            f"Saved {recording.name} ({formatDuration(recording.durationSeconds)})."
+            tr("Saved {name} ({duration}).").format(
+                name=recording.name, duration=formatDuration(recording.durationSeconds)
+            )
         )
         self.recordingsChanged.emit()
 
@@ -313,12 +338,7 @@ class RecordView(ReportingView):
             self.takesList.addItem(item)
             if recording.path.name == select:
                 self.takesList.setCurrentItem(item)
-        count = len(recordings)
-        self.totalLabel.setText(
-            f"{formatDuration(totalSeconds(recordings))} in {count} take{'s' if count != 1 else ''}"
-            if count
-            else "No recordings yet. Press Record to make one."
-        )
+        self.totalLabel.setText(takesSummary(recordings))
         self.updateControls()
 
     def selectedRecording(self) -> Recording | None:
@@ -328,10 +348,10 @@ class RecordView(ReportingView):
     def onPlayClicked(self) -> None:
         recording = self.selectedRecording()
         if recording is None:
-            self.reportStatus("Choose a recording to play.")
+            self.reportStatus(tr("Choose a recording to play."))
             return
         self.player.play(recording.path)
-        self.reportStatus(f"Playing {recording.name}.")
+        self.reportStatus(tr("Playing {name}.").format(name=recording.name))
 
     def onDeleteClicked(self) -> None:
         recording = self.selectedRecording()
@@ -339,8 +359,8 @@ class RecordView(ReportingView):
             return
         answer = QMessageBox.question(
             self,
-            "Delete Recording",
-            f"Delete {recording.name}? This cannot be undone.",
+            tr("Delete Recording"),
+            tr("Delete {name}? This cannot be undone.").format(name=recording.name),
         )
         if answer != QMessageBox.StandardButton.Yes:
             return
@@ -348,10 +368,13 @@ class RecordView(ReportingView):
         try:
             self.recordingService.deleteRecording(recording)
         except OSError as exc:
-            self.reportError("Delete Recording", f"Could not delete {recording.path}.\n\n{exc}")
+            self.reportError(
+                tr("Delete Recording"),
+                tr("Could not delete {path}.\n\n{reason}").format(path=recording.path, reason=exc),
+            )
             return
         self.refreshRecordings()
-        self.reportStatus(f"Deleted {recording.name}.")
+        self.reportStatus(tr("Deleted {name}.").format(name=recording.name))
         self.recordingsChanged.emit()
 
     def updateControls(self) -> None:

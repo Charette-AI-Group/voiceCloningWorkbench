@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QByteArray, QRect, QSize, Qt
+from PySide6.QtCore import QByteArray, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QKeySequence
+from PySide6.QtWidgets import QApplication
 
 from voiceCloningWorkBench import appConfig
-from voiceCloningWorkBench.services import themeService, windowStateService
+from voiceCloningWorkBench.services import (
+    themeService,
+    translationService,
+    windowStateService,
+)
 from voiceCloningWorkBench.ui.mainWindow import MainWindow
 
 
@@ -60,14 +65,25 @@ def testMenuBarStructure(qtbot) -> None:
     qtbot.addWidget(mainWindow)
 
     menuTitles = [action.text() for action in mainWindow.menuBar().actions()]
-    assert menuTitles == ["&File", "&Help"]
+    assert menuTitles == ["&Options", "&Help"]
 
-    fileItems = [a.text() for a in mainWindow.fileMenu.actions() if not a.isSeparator()]
-    assert fileItems == ["&New", "&Open...", "&Save", "E&xit"]
-    assert any(a.isSeparator() for a in mainWindow.fileMenu.actions())
+    optionsItems = [a.text() for a in mainWindow.optionsMenu.actions() if not a.isSeparator()]
+    assert optionsItems == ["&Language", "E&xit"]
+    assert any(a.isSeparator() for a in mainWindow.optionsMenu.actions())
 
     helpItems = [a.text() for a in mainWindow.helpMenu.actions() if not a.isSeparator()]
     assert helpItems == ["&Theme", "User &Manual...", "&About"]
+
+
+def testLanguageMenuOffersEnglishAndFrenchEachInItsOwnLanguage(qtbot) -> None:
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+
+    labels = [a.text() for a in mainWindow.languageMenu.actions()]
+    assert labels == ["English", "Français"]
+    assert all(a.isCheckable() for a in mainWindow.languageMenu.actions())
+    assert mainWindow.languageGroup.isExclusive()
+    assert mainWindow.languageActions["en"].isChecked()
 
 
 def testThemeMenuOffersSystemLightDark(qtbot) -> None:
@@ -107,18 +123,98 @@ def testSavedThemeIsRestoredOnNextLaunch(qtbot) -> None:
     assert reopened.themeActions[themeService.lightTheme].isChecked()
 
 
-def testFileMenuPlaceholdersUpdateStatus(qtbot) -> None:
+def testChoosingFrenchForLaterIsRememberedWithoutRestarting(qtbot, monkeypatch) -> None:
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+    mainWindow.show()
+    monkeypatch.setattr(mainWindow, "confirmRestart", lambda code: False)
+
+    mainWindow.languageActions["fr"].trigger()
+
+    assert translationService.loadLanguage() == "fr"
+    assert not mainWindow.restartRequested
+    assert mainWindow.isVisible()
+    assert "French the next time" in mainWindow.statusBar().currentMessage()
+
+
+def testRestartingForFrenchClosesTheWindowForMainToRelaunch(qtbot, monkeypatch) -> None:
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+    mainWindow.show()
+    monkeypatch.setattr(mainWindow, "confirmRestart", lambda code: True)
+
+    mainWindow.languageActions["fr"].trigger()
+
+    assert translationService.loadLanguage() == "fr"
+    assert mainWindow.restartRequested
+    assert not mainWindow.isVisible()
+
+
+def testARunningJobCanCallOffTheRestart(qtbot, monkeypatch) -> None:
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+    mainWindow.show()
+    monkeypatch.setattr(mainWindow, "confirmRestart", lambda code: True)
+    monkeypatch.setattr(mainWindow.jobController, "isBusy", lambda: True)
+    monkeypatch.setattr(mainWindow, "confirmQuitDuringJob", lambda: False)
+
+    mainWindow.languageActions["fr"].trigger()
+
+    assert not mainWindow.restartRequested
+    assert mainWindow.isVisible()
+    # Still chosen: it applies the next time the app starts.
+    assert translationService.loadLanguage() == "fr"
+    monkeypatch.undo()  # so the window can close when the test ends
+
+
+def testChoosingTheLanguageAlreadyInUseAsksNothing(qtbot, monkeypatch) -> None:
     mainWindow = MainWindow()
     qtbot.addWidget(mainWindow)
 
-    mainWindow.newAction.trigger()
-    assert mainWindow.statusBar().currentMessage() == "File > New selected"
+    def refuse(code):
+        raise AssertionError("no restart question for the language in use")
 
-    mainWindow.openAction.trigger()
-    assert mainWindow.statusBar().currentMessage() == "File > Open selected"
+    monkeypatch.setattr(mainWindow, "confirmRestart", refuse)
 
-    mainWindow.saveAction.trigger()
-    assert mainWindow.statusBar().currentMessage() == "File > Save selected"
+    mainWindow.languageActions["en"].trigger()
+
+    assert not mainWindow.restartRequested
+
+
+def testTheRestartQuestionOffersRestartNowAndLater(qtbot) -> None:
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+    seen = []
+
+    def answer() -> None:
+        box = QApplication.activeModalWidget()
+        seen.extend(button.text() for button in box.buttons())
+        next(b for b in box.buttons() if b.text() == "Restart Now").click()
+
+    QTimer.singleShot(0, answer)
+
+    assert mainWindow.confirmRestart("fr")
+    assert sorted(seen) == ["Later", "Restart Now"]
+
+
+def testTheInterfaceIsInFrenchWhenFrenchIsActive(qtbot) -> None:
+    translationService.setLanguage("fr")
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+
+    titles = [mainWindow.tabs.tabText(i) for i in range(mainWindow.tabs.count())]
+    menuTitles = [action.text() for action in mainWindow.menuBar().actions()]
+
+    assert titles == [
+        "1. Enregistrer la voix",
+        "2. Choisir le modèle",
+        "3. Entraîner la voix",
+        "4. Tester la voix",
+    ]
+    assert menuTitles == ["&Options", "&Aide"]
+    assert mainWindow.statusBar().currentMessage() == "Prêt"
+    # Still offered in its own language, for someone who cannot read French.
+    assert mainWindow.languageActions["en"].text() == "English"
 
 
 def testAboutOpensTheDialogAndReportsADonation(qtbot, monkeypatch) -> None:
@@ -173,6 +269,18 @@ def testTheLocalCopyIsOpenedWhenNothingIsPublished(qtbot, monkeypatch) -> None:
     assert opened[0].startswith("file:")
     assert opened[0].endswith("README.md")
     assert "local copy" in mainWindow.statusBar().currentMessage()
+
+
+def testAFrenchWindowOpensTheFrenchManual(qtbot, monkeypatch) -> None:
+    translationService.setLanguage("fr")
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+    opened = openedUrls(monkeypatch)
+
+    mainWindow.openManual(publishedIsReachable=False)
+
+    assert len(opened) == 1
+    assert opened[0].endswith("docs/manual/fr/README.md")
 
 
 def testThePublishedCopyWinsWhenItAnswers(qtbot, monkeypatch) -> None:

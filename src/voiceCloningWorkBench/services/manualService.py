@@ -9,10 +9,32 @@ from __future__ import annotations
 
 import logging
 import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
 
 from voiceCloningWorkBench import appConfig
+from voiceCloningWorkBench.services.translationService import frenchCode
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class ManualCopies:
+    """Where one language's manual is: published (empty when it is not) and on disk."""
+
+    url: str
+    path: Path
+
+
+def manualFor(language: str) -> ManualCopies:
+    """The manual in the interface language, so a French window opens a French manual.
+
+    Each language is published separately: a French reader with no French copy
+    online gets the French copy on disk, not the English one online.
+    """
+    if language == frenchCode:
+        return ManualCopies(appConfig.frenchManualUrl, appConfig.frenchManualPath)
+    return ManualCopies(appConfig.manualUrl, appConfig.manualPath)
 
 
 class ManualService:

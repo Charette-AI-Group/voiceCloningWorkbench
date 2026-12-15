@@ -26,8 +26,10 @@ from PySide6.QtWidgets import (
 from voiceCloningWorkBench.models.hardware import ComputeDevice, HardwareInfo, cpuDeviceId
 from voiceCloningWorkBench.services.cloning import workbenchSettings
 from voiceCloningWorkBench.services.engines.voiceEngine import VoiceEngine
+from voiceCloningWorkBench.services.hardware.hardwareService import describeDevice
 from voiceCloningWorkBench.services.hardware.hardwareWorker import HardwareWorker
 from voiceCloningWorkBench.services.recording.recordingService import formatDuration
+from voiceCloningWorkBench.services.translationService import tr
 from voiceCloningWorkBench.ui.widgets.reportingView import ReportingView
 
 detectionWaitMs = 10000
@@ -59,7 +61,7 @@ class ModelView(ReportingView):
     # Building ------------------------------------------------------------
 
     def buildModelGroup(self) -> QGroupBox:
-        group = QGroupBox("Voice Model")
+        group = QGroupBox(tr("Voice Model"))
         layout = QHBoxLayout(group)
         self.engineList = QListWidget()
         self.engineList.setObjectName("engineList")
@@ -83,25 +85,25 @@ class ModelView(ReportingView):
         self.licenseLabel.setOpenExternalLinks(True)
         self.statusLabel = self.wrappingLabel()
         self.statusLabel.setObjectName("engineStatusLabel")
-        form.addRow("Languages", self.languagesLabel)
-        form.addRow("Recording", self.recordingNeedsLabel)
-        form.addRow("License", self.licenseLabel)
-        form.addRow("Status", self.statusLabel)
+        form.addRow(tr("Languages"), self.languagesLabel)
+        form.addRow(tr("Recording"), self.recordingNeedsLabel)
+        form.addRow(tr("License"), self.licenseLabel)
+        form.addRow(tr("Status"), self.statusLabel)
         details.addLayout(form)
 
         installRow = QHBoxLayout()
         self.installCommandEdit = QLineEdit()
         self.installCommandEdit.setObjectName("installCommandEdit")
         self.installCommandEdit.setReadOnly(True)
-        self.copyInstallButton = QPushButton("Copy Command")
-        installRow.addWidget(QLabel("Install With"))
+        self.copyInstallButton = QPushButton(tr("Copy Command"))
+        installRow.addWidget(QLabel(tr("Install With")))
         installRow.addWidget(self.installCommandEdit, 1)
         installRow.addWidget(self.copyInstallButton)
         details.addLayout(installRow)
         self.installNoteLabel = self.wrappingLabel()
         details.addWidget(self.installNoteLabel)
 
-        self.licenseCheck = QCheckBox("I Agree To This Model's License")
+        self.licenseCheck = QCheckBox(tr("I Agree To This Model's License"))
         self.licenseCheck.setObjectName("licenseCheck")
         details.addWidget(self.licenseCheck)
         details.addStretch()
@@ -109,16 +111,16 @@ class ModelView(ReportingView):
         return group
 
     def buildHardwareGroup(self) -> QGroupBox:
-        group = QGroupBox("Hardware For Training And Speaking")
+        group = QGroupBox(tr("Hardware For Training And Speaking"))
         layout = QVBoxLayout(group)
         form = QFormLayout()
-        self.cpuLabel = self.wrappingLabel("Detecting...")
-        self.torchLabel = self.wrappingLabel("Detecting...")
-        form.addRow("Processor", self.cpuLabel)
+        self.cpuLabel = self.wrappingLabel(tr("Detecting..."))
+        self.torchLabel = self.wrappingLabel(tr("Detecting..."))
+        form.addRow(tr("Processor"), self.cpuLabel)
         form.addRow("PyTorch", self.torchLabel)
         layout.addLayout(form)
 
-        layout.addWidget(QLabel("Run The Model On"))
+        layout.addWidget(QLabel(tr("Run The Model On")))
         self.deviceGroup = QButtonGroup(self)
         self.deviceLayout = QVBoxLayout()
         layout.addLayout(self.deviceLayout)
@@ -127,7 +129,7 @@ class ModelView(ReportingView):
         layout.addWidget(self.hardwareNotesLabel)
 
         buttonRow = QHBoxLayout()
-        self.detectButton = QPushButton("Detect Again")
+        self.detectButton = QPushButton(tr("Detect Again"))
         self.detectButton.setObjectName("detectButton")
         buttonRow.addWidget(self.detectButton)
         buttonRow.addStretch()
@@ -154,7 +156,7 @@ class ModelView(ReportingView):
         savedId = workbenchSettings.loadEngineId()
         self.engineList.blockSignals(True)
         for engine in self.engines:
-            installed = "Installed" if engine.isInstalled() else "Not Installed"
+            installed = tr("Installed") if engine.isInstalled() else tr("Not Installed")
             item = QListWidgetItem(f"{engine.info.displayName}\n{installed}")
             item.setData(Qt.ItemDataRole.UserRole, engine.info.engineId)
             self.engineList.addItem(item)
@@ -170,39 +172,50 @@ class ModelView(ReportingView):
         engine = self.selectedEngine()
         workbenchSettings.saveEngineId(engine.info.engineId)
         self.showEngine(engine)
-        self.reportStatus(f"{engine.info.displayName} selected.")
+        self.reportStatus(tr("{model} selected.").format(model=engine.info.displayName))
         self.selectionChanged.emit()
 
     def showEngine(self, engine: VoiceEngine) -> None:
         info = engine.info
         self.engineTitle.setText(info.displayName)
-        self.engineSummary.setText(info.summary)
-        self.languagesLabel.setText(", ".join(name for _code, name in info.languages))
+        self.engineSummary.setText(tr(info.summary))
+        self.languagesLabel.setText(", ".join(tr(name) for _code, name in info.languages))
         self.recordingNeedsLabel.setText(
-            f"At least {formatDuration(info.minSeconds)}, best with "
-            f"{formatDuration(info.recommendedSeconds)} or more. {info.referenceNote}"
+            tr("At least {minimum}, best with {recommended} or more. {note}").format(
+                minimum=formatDuration(info.minSeconds),
+                recommended=formatDuration(info.recommendedSeconds),
+                note=tr(info.referenceNote),
+            )
         )
         self.licenseLabel.setText(
-            f'<a href="{escape(info.licenseUrl)}">{escape(info.licenseName)}</a>'
+            f'<a href="{escape(info.licenseUrl)}">{escape(tr(info.licenseName))}</a>'
         )
         missing = engine.missingModules()
         setupProblem = engine.setupProblem() if not missing else None
         if setupProblem:
-            self.statusLabel.setText(f"Installed, but not usable yet. {setupProblem}")
+            self.statusLabel.setText(
+                tr("Installed, but not usable yet. {problem}").format(problem=setupProblem)
+            )
         elif not missing:
-            self.statusLabel.setText(f"Installed. {info.downloadNote}")
+            self.statusLabel.setText(
+                tr("Installed. {note}").format(note=tr(info.downloadNote))
+            )
         elif missing == ["torch"]:
             self.statusLabel.setText(
-                "Installed, but PyTorch is missing. Install it as shown under Hardware "
-                "below, then restart the app."
+                tr(
+                    "Installed, but PyTorch is missing. Install it as shown under Hardware "
+                    "below, then restart the app."
+                )
             )
         else:
             self.statusLabel.setText(
-                "Not installed. Run the command below in a terminal, in the project "
-                "folder with its environment activated, then restart the app."
+                tr(
+                    "Not installed. Run the command below in a terminal, in the project "
+                    "folder with its environment activated, then restart the app."
+                )
             )
         self.installCommandEdit.setText(info.installCommand)
-        self.installNoteLabel.setText(info.installNote)
+        self.installNoteLabel.setText(tr(info.installNote) if info.installNote else "")
         self.installNoteLabel.setVisible(bool(info.installNote))
         self.licenseCheck.blockSignals(True)
         self.licenseCheck.setVisible(info.requiresLicenseAgreement)
@@ -215,7 +228,7 @@ class ModelView(ReportingView):
 
     def onCopyInstallClicked(self) -> None:
         QGuiApplication.clipboard().setText(self.installCommandEdit.text())
-        self.reportStatus("Install command copied.")
+        self.reportStatus(tr("Install command copied."))
 
     # Hardware ------------------------------------------------------------
 
@@ -241,17 +254,23 @@ class ModelView(ReportingView):
 
     def onHardwareDetected(self, info: HardwareInfo) -> None:
         self.hardware = info
-        self.cpuLabel.setText(f"{info.cpuName} ({info.cpuCores} threads)")
-        if info.torchVersion:
-            cuda = f", CUDA {info.cudaVersion}" if info.cudaVersion else ", CPU only"
-            self.torchLabel.setText(f"{info.torchVersion}{cuda}")
+        self.cpuLabel.setText(
+            tr("{name} ({count} threads)").format(name=info.cpuName, count=info.cpuCores)
+        )
+        if not info.torchVersion:
+            self.torchLabel.setText(tr("Not installed"))
+        elif info.cudaVersion:
+            self.torchLabel.setText(f"{info.torchVersion}, CUDA {info.cudaVersion}")
         else:
-            self.torchLabel.setText("Not installed")
+            self.torchLabel.setText(
+                tr("{version}, CPU only").format(version=info.torchVersion)
+            )
         self.hardwareNotesLabel.setText("\n\n".join(info.notes))
         self.hardwareNotesLabel.setVisible(bool(info.notes))
         self.fillDevices(info)
         device = info.device(self.selectedDeviceId())
-        self.reportStatus(f"Models will run on the {device.label if device else 'CPU'}.")
+        label = describeDevice(device) if device else tr("CPU")
+        self.reportStatus(tr("Models will run on the {device}.").format(device=label))
         self.selectionChanged.emit()
 
     def fillDevices(self, info: HardwareInfo) -> None:
@@ -275,15 +294,17 @@ class ModelView(ReportingView):
     @staticmethod
     def deviceLabel(device: ComputeDevice) -> str:
         if not device.usable:
-            return f"{device.label} (needs PyTorch with CUDA)"
-        return device.label
+            return tr("{device} (needs PyTorch with CUDA)").format(device=describeDevice(device))
+        return describeDevice(device)
 
     def onDeviceToggled(self, button: QRadioButton, checked: bool) -> None:
         if not checked:
             return
         deviceId = self.selectedDeviceId()
         workbenchSettings.saveDeviceId(deviceId)
-        self.reportStatus(f"Models will run on the {self.selectedDeviceLabel()}.")
+        self.reportStatus(
+            tr("Models will run on the {device}.").format(device=self.selectedDeviceLabel())
+        )
         self.selectionChanged.emit()
 
     def selectedDeviceId(self) -> str:
@@ -295,7 +316,7 @@ class ModelView(ReportingView):
 
     def selectedDeviceLabel(self) -> str:
         device = self.hardware.device(self.selectedDeviceId()) if self.hardware else None
-        return device.label if device else self.selectedDeviceId().upper()
+        return describeDevice(device) if device else self.selectedDeviceId().upper()
 
     def closeEvent(self, event: QCloseEvent) -> None:
         # Only reached when shown on its own, as in tests; the main window
