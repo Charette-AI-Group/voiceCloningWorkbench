@@ -2,9 +2,14 @@ r"""Tests for splitting a failure between the status bar and a dialog."""
 
 from __future__ import annotations
 
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication
+
 from voiceCloningWorkBench.ui.dialogs.errorDialog import (
     detailOf,
+    dialogPartsOf,
     headlineOf,
+    showError,
     statusHeadlineLimit,
 )
 
@@ -71,3 +76,47 @@ def testAMessageWithNoDetailLeavesTheDialogWithNothingExtra() -> None:
 
 def testBlankLinesDoNotBecomeTheHeadline() -> None:
     assert headlineOf("\n\nSave failed\nbecause of a thing") == "Save failed"
+
+
+# The shape of the one that prompted this: a path too long for the bar.
+lockedTake = (
+    "Could not delete C:\\Users\\someone\\Documents\\Voice Cloning Workbench\\Recordings"
+    "\\take-20261216-075312.wav.\n\n[WinError 32] The process cannot access the file "
+    "because it is being used by another process"
+)
+
+
+def testTheDialogShowsALongFirstLineOnceAndWhole() -> None:
+    """Regression: it showed the bar's cut-off copy, then the whole line again under it."""
+    text, detail = dialogPartsOf(lockedTake)
+
+    assert text == lockedTake.split("\n")[0]
+    assert detail.startswith("[WinError 32]")
+    assert "…" not in text
+
+
+def testTheDialogKeepsAHeadlineCutAtASentence() -> None:
+    """Nothing repeats there, so the short headline still leads."""
+    headline = headlineOf(longFailure)
+
+    assert dialogPartsOf(longFailure) == (headline, detailOf(longFailure, headline))
+
+
+def testAShortFailureIsUnchanged() -> None:
+    assert dialogPartsOf("Save failed:\nthe disk is full") == ("Save failed:", "the disk is full")
+
+
+def testTheBoxSaysEachThingOnce(qtbot) -> None:
+    shown: list[tuple[str, str]] = []
+
+    def readAndClose() -> None:
+        box = QApplication.activeModalWidget()
+        shown.append((box.text(), box.informativeText()))
+        box.accept()
+
+    QTimer.singleShot(0, readAndClose)
+    showError(None, "Delete Recording", lockedTake)
+
+    text, detail = shown[0]
+    assert text.endswith("take-20261216-075312.wav.")
+    assert lockedTake.split("\n")[0] not in detail

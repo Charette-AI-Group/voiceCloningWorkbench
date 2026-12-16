@@ -9,6 +9,10 @@ hid a diagnosis three times before it was fixed here.
 So a failure opens a dialog carrying the whole text, selectable so it can be
 copied into a message to somebody else, and the bar gets a short honest
 headline. The bar is for status; this is for failures.
+
+The dialog says each thing once. A headline shortened with an ellipsis is
+for the bar alone: the box has room for the whole first line, so it shows
+that instead of a cut-off copy above the full text.
 """
 
 from __future__ import annotations
@@ -50,15 +54,26 @@ def detailOf(message: str, headline: str) -> str:
     return text
 
 
+def dialogPartsOf(message: str) -> tuple[str, str]:
+    """The box's main text and the rest, with nothing said twice."""
+    headline = headlineOf(message)
+    detail = detailOf(message, headline)
+    if detail != message.strip():
+        return headline, detail
+    # The headline is a shortened copy, made for the bar. A long path in the
+    # first line was shown cut off, then again in full just below it.
+    first, _, rest = message.strip().partition("\n")
+    return first.strip(), rest.strip()
+
+
 def showError(parent: QWidget | None, title: str, message: str) -> None:
     """A modal box with the whole failure in it, and one button to dismiss it."""
     logger.warning("%s: %s", title, message)
-    headline = headlineOf(message)
+    text, detail = dialogPartsOf(message)
     box = QMessageBox(parent)
     box.setIcon(QMessageBox.Icon.Warning)
     box.setWindowTitle(title)
-    box.setText(headline)
-    detail = detailOf(message, headline)
+    box.setText(text)
     if detail:
         box.setInformativeText(detail)
     box.setStandardButtons(QMessageBox.StandardButton.Ok)
