@@ -12,7 +12,7 @@ Onglet **4. Tester la voix**.
 
 L'échantillon est lu dès qu'il est prêt. **Réécouter** le rejoue, **Arrêter** arrête la lecture, et
 **Enregistrer sous...** en enregistre une copie en fichier WAV à l'endroit de votre choix. Chaque
-échantillon est aussi conservé dans le dossier `samples` (voir
+échantillon est aussi conservé dans le dossier `Samples` (voir
 [Où sont vos fichiers](README.md#où-sont-vos-fichiers)).
 
 Un long texte ne pose pas de problème : il est découpé en phrases, dites l'une après l'autre.

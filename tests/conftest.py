@@ -54,12 +54,14 @@ def englishInterface(qapp, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def isolatedWorkspace(tmp_path, monkeypatch) -> Path:
-    """Keep tests out of the real recordings and voices."""
+    """Keep tests out of the real Documents folder, the old workspace and the models."""
     workspace = tmp_path / "workspace"
-    monkeypatch.setattr(appConfig, "workspaceDir", workspace)
-    monkeypatch.setattr(appConfig, "recordingsDir", workspace / "recordings")
-    monkeypatch.setattr(appConfig, "voicesDir", workspace / "voices")
-    monkeypatch.setattr(appConfig, "samplesDir", workspace / "samples")
+    monkeypatch.setattr(appConfig, "dataRootDir", workspace)
+    monkeypatch.setattr(appConfig, "recordingsDir", workspace / "Recordings")
+    monkeypatch.setattr(appConfig, "voicesDir", workspace / "Voices")
+    monkeypatch.setattr(appConfig, "samplesDir", workspace / "Samples")
+    monkeypatch.setattr(appConfig, "modelsDir", workspace / "Models")
+    monkeypatch.setattr(appConfig, "legacyWorkspaceDir", tmp_path / "legacyWorkspace")
     return workspace
 
 

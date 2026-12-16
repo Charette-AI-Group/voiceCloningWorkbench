@@ -95,19 +95,32 @@ Or just double-click **`runApp.cmd`** in the project folder (needs the one-time 
 
 ## Where things are kept
 
-Everything the app makes lives under `%APPDATA%\Voice Cloning Workbench\`:
+What the app makes, and the AI models it downloads, live in `Documents\Voice Cloning Workbench\`,
+one folder each. **Options > App Folders** moves any of them elsewhere (`ui/foldersMenu.py`,
+`services/folderService.py`):
 
-| Folder or file | Contents |
-|----------------|----------|
-| `workspace\recordings\` | Your takes, as 24 kHz mono WAV files |
-| `workspace\voices\<name>\` | One folder per trained voice: `profile.json`, the joined reference audio, and the model's voice profile |
-| `workspace\samples\` | Everything the Test Voice tab has spoken |
-| `settings.ini` | Your choices: model, device, record length, licence agreements, interface language, theme, and the window's last position and size |
+| Folder | Contents |
+|--------|----------|
+| `Recordings\` | Your takes, as 24 kHz mono WAV files |
+| `Voices\<name>\` | One folder per trained voice: `profile.json`, the joined reference audio, and the model's voice profile |
+| `Samples\` | Everything the Test Voice tab has spoken |
+| `Models\` | The models' downloads: a Hugging Face hub cache, which the app points `HF_HUB_CACHE` at |
+
+Each choice is saved under `[folders]` in `settings.ini` and applies at the next start. A move the
+user asks for is saved under `[folderMoves]` and carried out at that start, before the window
+opens, on a thread behind a progress box (`ui/dialogs/folderMoveDialog.py`). Nothing has a file
+open then: a loaded model keeps its files locked on Windows, and `huggingface_hub` reads
+`HF_HUB_CACHE` only once, when it is first imported. A move never overwrites anything; whatever
+clashes stays behind and is reported. The first start after this change also moves the old
+`%APPDATA%\Voice Cloning Workbench\workspace\` folders, if they hold anything.
+
+Settings and logs stay in `%APPDATA%\Voice Cloning Workbench\`:
+
+| File | Contents |
+|------|----------|
+| `settings.ini` | Your choices: model, device, record length, licence agreements, interface language, theme, folders, and the window's last position and size |
 | `voiceCloningWorkbench.log` | The app's log; failures point here |
 | `console.log` | Output from the model libraries when started with `runApp.cmd` |
-
-The models' own downloads go to the Hugging Face cache, `%USERPROFILE%\.cache\huggingface\hub`
-(XTTS-v2 is the 1.8 GB `models--tts-hub--XTTS-v2` folder there).
 
 ## Tests and lint
 

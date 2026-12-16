@@ -37,10 +37,28 @@ voix qui parlera français, enregistrez en français.
 
 ## Où sont vos fichiers
 
-Tout est conservé sous `%APPDATA%\Voice Cloning Workbench\workspace\` : les enregistrements dans
-`recordings`, les voix entraînées dans `voices`, et tout ce que l'application a dit dans `samples`.
-Collez `%APPDATA%\Voice Cloning Workbench` dans la barre d'adresse de l'Explorateur de fichiers
-pour ouvrir le dossier.
+Tout ce que crée l'application est conservé dans **Documents\Voice Cloning Workbench**, dans un
+dossier par sorte de fichier :
+
+| Dossier | Contenu |
+|---------|---------|
+| `Recordings` | Vos prises, en fichiers WAV |
+| `Voices` | Un dossier par voix entraînée |
+| `Samples` | Tout ce que l'application a dit |
+| `Models` | Les modèles d'IA que l'application a téléchargés (1,4 à 3 Go chacun) |
+
+Pour garder l'un d'eux ailleurs, par exemple sur un disque plus grand, choisissez
+**Options > Dossiers de l'application**, puis **Enregistrements...**, **Voix...**,
+**Échantillons parlés...** ou **Modèles...**, et choisissez un dossier. Survoler chacun affiche le
+dossier qu'il utilise maintenant. L'application propose de déplacer ce qui se trouve déjà dans
+l'ancien dossier (case cochée, sauf si vous la décochez), puis redémarre pour changer de dossier :
+choisissez **Redémarrer maintenant**, ou **Plus tard** pour changer au prochain démarrage. Le
+déplacement a lieu au démarrage, avant l'ouverture de la fenêtre. Chaque sorte de fichier a besoin
+de son propre dossier : un dossier déjà utilisé pour une autre sorte, ou situé dans l'un d'eux, est
+refusé, et la barre d'état explique pourquoi.
+
+Vos réglages et le journal de l'application restent dans `%APPDATA%\Voice Cloning Workbench`.
+Collez ce chemin dans la barre d'adresse de l'Explorateur de fichiers pour l'ouvrir.
 
 L'application retient vos choix d'une session à l'autre, et rouvre sa fenêtre là où vous l'avez
 fermée, à la même taille, agrandie si elle l'était. Si c'était sur un écran qui n'est plus branché,

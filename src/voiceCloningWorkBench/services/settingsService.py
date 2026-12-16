@@ -16,3 +16,10 @@ def writeValue(key: str, value: object) -> None:
     settings = openSettings()
     settings.setValue(key, value)
     settings.sync()
+
+
+def removeValue(key: str) -> None:
+    settings = openSettings()
+    if settings.contains(key):
+        settings.remove(key)
+        settings.sync()

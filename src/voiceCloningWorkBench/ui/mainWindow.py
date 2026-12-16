@@ -32,6 +32,7 @@ from voiceCloningWorkBench.services.recording.recordingService import RecordingS
 from voiceCloningWorkBench.services.translationService import tr, trNoop
 from voiceCloningWorkBench.ui.dialogs.aboutDialog import showAbout
 from voiceCloningWorkBench.ui.dialogs.errorDialog import showError
+from voiceCloningWorkBench.ui.foldersMenu import FoldersMenu
 from voiceCloningWorkBench.ui.widgets.fullWidthTabWidget import FullWidthTabWidget
 from voiceCloningWorkBench.ui.widgets.reportingView import ReportingView
 from voiceCloningWorkBench.ui.workbench.modelView import ModelView
@@ -147,6 +148,11 @@ class MainWindow(QMainWindow):
     def buildOptionsMenu(self) -> None:
         optionsMenu = self.optionsMenu = self.menuBar().addMenu(tr("&Options"))
 
+        self.foldersMenu = FoldersMenu(self)
+        self.foldersMenu.statusMessage.connect(self.showStatus)
+        self.foldersMenu.restartRequested.connect(self.onFoldersRestartRequested)
+        optionsMenu.addMenu(self.foldersMenu)
+
         self.languageMenu = optionsMenu.addMenu(tr("&Language"))
         self.languageGroup = QActionGroup(self)
         self.languageGroup.setExclusive(True)
@@ -230,11 +236,21 @@ class MainWindow(QMainWindow):
         if not self.confirmRestart(code):
             self.showStatus(tr(nextStartMessages[code]))
             return
+        if not self.restartApp():
+            self.showStatus(tr(nextStartMessages[code]))
+
+    def onFoldersRestartRequested(self) -> None:
+        if not self.restartApp():
+            self.showStatus(tr("The new folders apply when the app next starts."))
+
+    def restartApp(self) -> bool:
+        """Close for main() to start the app again; False if the user kept it open."""
         self.restartRequested = True
         if not self.close():
             # They chose to let a running voice job finish first.
             self.restartRequested = False
-            self.showStatus(tr(nextStartMessages[code]))
+            return False
+        return True
 
     def confirmRestart(self, code: str) -> bool:
         box = QMessageBox(self)

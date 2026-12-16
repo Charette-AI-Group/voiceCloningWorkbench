@@ -69,7 +69,7 @@ def testMenuBarStructure(qtbot) -> None:
     assert menuTitles == ["&Options", "&Help"]
 
     optionsItems = [a.text() for a in mainWindow.optionsMenu.actions() if not a.isSeparator()]
-    assert optionsItems == ["&Language", "E&xit"]
+    assert optionsItems == ["App &Folders", "&Language", "E&xit"]
     assert any(a.isSeparator() for a in mainWindow.optionsMenu.actions())
 
     helpItems = [a.text() for a in mainWindow.helpMenu.actions() if not a.isSeparator()]

@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from PySide6.QtCore import QStandardPaths
+
 appName = "Voice Cloning Workbench"
 appVersion = "0.1.0"
 organizationName = "Charette-AI-Group"
@@ -59,11 +61,22 @@ windowTitle = appName
 defaultWindowWidth = 1100
 defaultWindowHeight = 760
 
-# Workspace: everything the workbench makes lives under here.
-workspaceDir = appDataDir / "workspace"
-recordingsDir = workspaceDir / "recordings"
-voicesDir = workspaceDir / "voices"
-samplesDir = workspaceDir / "samples"
+# What the workbench makes, and the AI models it downloads, live in a folder
+# of its own under Documents, where the user can see them. These are the
+# defaults; folderService replaces them at startup with the folders chosen
+# under Options > App Folders. Settings and logs stay in appDataDir.
+documentsDir = Path(
+    QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
+    or Path.home() / "Documents"
+)
+dataRootDir = documentsDir / appName
+recordingsDir = dataRootDir / "Recordings"
+voicesDir = dataRootDir / "Voices"
+samplesDir = dataRootDir / "Samples"
+# Where the model libraries download to: Hugging Face's hub cache, by HF_HUB_CACHE.
+modelsDir = dataRootDir / "Models"
+# Where recordings, voices and samples were kept before they moved to Documents.
+legacyWorkspaceDir = appDataDir / "workspace"
 
 # Text shown on the Record tab for the user to read aloud.
 readingScriptPath = resourcesDir / "readingScript.txt"

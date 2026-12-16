@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication
 
 from voiceCloningWorkBench import appConfig
 from voiceCloningWorkBench.services import restartService, themeService, translationService
+from voiceCloningWorkBench.ui.dialogs.folderMoveDialog import prepareFolders
 from voiceCloningWorkBench.ui.mainWindow import MainWindow
 
 
@@ -51,6 +52,9 @@ def main() -> int:
     themeService.applyTheme(themeService.loadTheme())
     # Before any window exists: every label is created in this language.
     translationService.setLanguage(translationService.loadLanguage())
+    # Before anything imports a model library: Hugging Face reads its download
+    # folder once, at import. Moves the user chose happen here, with no file open.
+    prepareFolders()
 
     mainWindow = MainWindow()
     mainWindow.show()

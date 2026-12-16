@@ -37,9 +37,26 @@ record in French.
 
 ## Where your files are
 
-Everything is kept under `%APPDATA%\Voice Cloning Workbench\workspace\`: recordings in
-`recordings`, trained voices in `voices`, and everything the app has spoken in `samples`.
-Paste `%APPDATA%\Voice Cloning Workbench` into the File Explorer address bar to open the folder.
+Everything the app makes is kept in **Documents\Voice Cloning Workbench**, in a folder for each
+kind of file:
+
+| Folder | What is in it |
+|--------|---------------|
+| `Recordings` | Your takes, as WAV files |
+| `Voices` | One folder for each trained voice |
+| `Samples` | Everything the app has spoken |
+| `Models` | The AI models the app has downloaded (1.4 to 3 GB each) |
+
+To keep any of them somewhere else, such as on a bigger drive, choose **Options > App Folders**,
+then **Recordings...**, **Voices...**, **Spoken Samples...** or **Models...**, and pick a folder.
+Hovering over each one shows the folder it uses now. The app offers to move what is already in the
+old folder (ticked, unless you untick it), then restarts to switch: choose **Restart Now**, or
+**Later** to switch the next time you start it. The move happens as the app starts, before its
+window opens. Each kind of file needs a folder of its own: a folder already used for another kind,
+or inside one, is refused, and the status bar says why.
+
+Your settings and the app's log stay in `%APPDATA%\Voice Cloning Workbench`. Paste that into the
+File Explorer address bar to open it.
 
 The app remembers your choices between sessions, and reopens its window where you last closed it, at the same size, maximized if it was. If that was on a monitor that is no longer connected, it opens on one that is.
 
