@@ -8,6 +8,7 @@ import wave
 import pytest
 
 from voiceCloningWorkBench.services.recording.wavFile import (
+    applyGain,
     floatToInt16,
     joinTakes,
     peakLevel,
@@ -37,6 +38,27 @@ def testPeakLevelIsAFractionOfFullScale() -> None:
     assert peakLevel(pcmOf([0, 0, 0])) == 0.0
     assert peakLevel(pcmOf([100, -16384, 50])) == pytest.approx(0.5)
     assert peakLevel(pcmOf([-32768])) == 1.0
+
+
+def valuesOf(pcm: bytes) -> list[int]:
+    samples = array.array("h")
+    samples.frombytes(pcm)
+    return list(samples)
+
+
+def testTheVolumeScalesEverySample() -> None:
+    assert valuesOf(applyGain(pcmOf([100, -200, 0]), 2.0)) == [200, -400, 0]
+    assert valuesOf(applyGain(pcmOf([100, -200, 0]), 0.5)) == [50, -100, 0]
+
+
+def testTooMuchVolumeIsCutOffAtFullScale() -> None:
+    assert valuesOf(applyGain(pcmOf([20000, -20000]), 2.0)) == [32767, -32768]
+
+
+def testNoVolumeChangeLeavesTheSoundAlone() -> None:
+    pcm = pcmOf([1, 2, 3])
+
+    assert applyGain(pcm, 1.0) is pcm
 
 
 def testFloatSamplesBecomeSixteenBit() -> None:

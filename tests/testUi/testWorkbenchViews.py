@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 from PySide6.QtCore import Qt, QTimer
+from PySide6.QtMultimedia import QtAudio
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from voiceCloningWorkBench import appConfig
@@ -19,7 +20,7 @@ from voiceCloningWorkBench.services.engines.voiceEngine import VoiceEngine
 from voiceCloningWorkBench.services.recording.audioRecorder import AudioRecorder
 from voiceCloningWorkBench.services.recording.recordingService import RecordingService
 from voiceCloningWorkBench.ui.workbench.modelView import ModelView
-from voiceCloningWorkBench.ui.workbench.recordView import RecordView, meterPercent
+from voiceCloningWorkBench.ui.workbench.recordView import RecordView
 from voiceCloningWorkBench.ui.workbench.speakView import SpeakView
 from voiceCloningWorkBench.ui.workbench.trainView import TrainView
 
@@ -110,11 +111,130 @@ def testTakesAreListedAndCanBeDeleted(qtbot, microphones, makeTake, monkeypatch)
     assert view.takesList.count() == 1
 
 
-def testTheMeterSpansSixtyDecibels() -> None:
-    assert meterPercent(0.0) == 0
-    assert meterPercent(0.001) == 0
-    assert meterPercent(0.0316) == 50
-    assert meterPercent(1.0) == 100
+class ListeningSource:
+    def error(self) -> QtAudio.Error:
+        return QtAudio.Error.NoError
+
+    def stop(self) -> None:
+        pass
+
+    def deleteLater(self) -> None:
+        pass
+
+
+def listenedTo(monkeypatch, view: RecordView) -> list:
+    """Check Level as if a microphone answered, without one."""
+    opened: list = []
+    recorder = view.recorder
+
+    def startMonitoring(microphoneId) -> None:
+        opened.append(microphoneId)
+        recorder.source = ListeningSource()
+        recorder.monitoring = True
+        recorder.monitoringChanged.emit(True)
+
+    monkeypatch.setattr(recorder, "startMonitoring", startMonitoring)
+    return opened
+
+
+def testTheRecordTabHasAVolumeAndAMeter(qtbot, microphones) -> None:
+    panel = makeRecordView(qtbot).levelPanel
+
+    assert (panel.volumeSlider.minimum(), panel.volumeSlider.maximum()) == (-20, 20)
+    assert panel.volumeDb() == 0
+    assert panel.volumeLabel.text() == "0 dB"
+    assert panel.checkLevelButton.text() == "Check Level"
+    assert panel.checkLevelButton.isEnabled()
+    assert panel.verdictLabel.text() == "Press Check Level and Speak to See Your Level"
+    assert panel.levelMeter.reading is None
+
+
+def testTheVolumeAppliesAtOnceAndEachMicrophoneKeepsItsOwn(qtbot, microphones) -> None:
+    microphones.append(AudioInputInfo(b"mic-2", "Headset", False))
+    view = makeRecordView(qtbot)
+
+    view.levelPanel.volumeSlider.setValue(6)
+
+    assert view.levelPanel.volumeLabel.text() == "+6 dB"
+    assert view.recorder.gain == pytest.approx(1.995, abs=0.001)
+    view.inputCombo.setCurrentIndex(1)
+    assert view.levelPanel.volumeDb() == 0
+    assert view.recorder.gain == 1.0
+    view.inputCombo.setCurrentIndex(0)
+    assert view.levelPanel.volumeDb() == 6
+    assert makeRecordView(qtbot).levelPanel.volumeDb() == 6
+
+
+def testCheckLevelListensAndShowsAdvice(qtbot, microphones, monkeypatch) -> None:
+    view = makeRecordView(qtbot)
+    opened = listenedTo(monkeypatch, view)
+    panel = view.levelPanel
+
+    panel.checkLevelButton.click()
+
+    assert opened == [b"mic-1"]
+    assert panel.checkLevelButton.text() == "Stop Checking"
+    view.recorder.levelChanged.emit(1.0)
+    assert panel.verdictLabel.text() == "Too Loud - Lower the Volume"
+    assert panel.levelMeter.reading.levelDb == 0.0
+
+    panel.checkLevelButton.click()
+
+    assert not view.recorder.isMonitoring()
+    assert panel.checkLevelButton.text() == "Check Level"
+    assert panel.levelMeter.reading is None
+
+
+@pytest.mark.parametrize(
+    ("peak", "advice"),
+    [
+        (0.2, "Good Level"),
+        (0.02, "Too Quiet - Raise the Volume"),
+        (0.001, "Waiting for Your Voice"),
+    ],
+)
+def testTheAdviceFollowsTheLevel(qtbot, microphones, monkeypatch, peak, advice) -> None:
+    view = makeRecordView(qtbot)
+    listenedTo(monkeypatch, view)
+    view.levelPanel.checkLevelButton.click()
+
+    view.recorder.levelChanged.emit(0.0)  # a pause, then a word: speech, not a steady hum
+    view.recorder.levelChanged.emit(peak)
+
+    assert view.levelPanel.verdictLabel.text() == advice
+
+
+def testAfterATakeTheCheckCarriesOn(qtbot, microphones, monkeypatch) -> None:
+    view = makeRecordView(qtbot)
+    view.show()
+    opened = listenedTo(monkeypatch, view)
+    view.levelPanel.checkLevelButton.click()
+    view.recorder.closeSource()  # as a take starting does
+
+    view.recorder.recordingChanged.emit(False)
+
+    qtbot.waitUntil(lambda: len(opened) == 2)
+    assert view.levelPanel.isChecking()
+
+
+def testLeavingTheTabStopsListening(qtbot, microphones, monkeypatch) -> None:
+    view = makeRecordView(qtbot)
+    view.show()
+    listenedTo(monkeypatch, view)
+    view.levelPanel.checkLevelButton.click()
+
+    view.hide()
+
+    assert not view.recorder.isMonitoring()
+    assert not view.levelPanel.isChecking()
+
+
+def testNoCheckWithoutAMicrophone(qtbot, microphones) -> None:
+    microphones.clear()
+
+    view = makeRecordView(qtbot)
+
+    assert not view.levelPanel.checkLevelButton.isEnabled()
 
 
 # Choose Model --------------------------------------------------------------

@@ -47,6 +47,8 @@ kind of file:
 | `Samples` | Everything the app has spoken |
 | `Models` | The AI models the app has downloaded (1.4 to 3 GB each) |
 
+To open it in File Explorer, choose **Open App Folder** at the bottom of **Options > App Folders**.
+
 To keep any of them somewhere else, such as on a bigger drive, choose **Options > App Folders**,
 then **Recordings...**, **Voices...**, **Spoken Samples...** or **Models...**, and pick a folder.
 Hovering over each one shows the folder it uses now. The app offers to move what is already in the
@@ -68,8 +70,9 @@ log file, it is `%APPDATA%\Voice Cloning Workbench\voiceCloningWorkbench.log`.
 | Problem | What to do |
 |---------|------------|
 | "No microphone found" | Plug one in and press **Refresh** on the Record Voice tab. In Windows, check **Settings > Privacy & security > Microphone** allows desktop apps. |
-| The level meter stays empty | The wrong microphone is chosen, or it is muted. |
-| The meter label says **Too Loud - Move Back** | Move away from the microphone or lower its input level; distorted takes make a distorted voice. |
+| The level meter stays empty | The wrong microphone is chosen, or it is muted. Press **Check Level** to test it without recording. |
+| The meter says **Too Loud - Lower the Volume** | Move **Volume** to the left, or move back from the microphone; distorted takes make a distorted voice. |
+| The meter says **Too Quiet - Raise the Volume** with **Volume** at the far right | Raise the microphone's level in Windows: **Settings > System > Sound**, choose the microphone, then **Input volume**. See [Setting the volume](record-your-voice.md#setting-the-volume). |
 | The GPU is greyed out | PyTorch was installed without CUDA. See [Getting started](getting-started.md). |
 | "The GPU ran out of memory" | Close other programs that use the GPU (games, other AI tools), or choose the CPU. |
 | The window opens in an awkward place or size | Move or resize it and close the app; it reopens that way. To go back to the default, close the app and delete the `[window]` section from `%APPDATA%\Voice Cloning Workbench\settings.ini`. |

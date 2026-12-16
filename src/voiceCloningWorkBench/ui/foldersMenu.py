@@ -5,9 +5,11 @@ from __future__ import annotations
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QCheckBox, QFileDialog, QMenu, QMessageBox, QWidget
 
+from voiceCloningWorkBench import appConfig
 from voiceCloningWorkBench.services import folderService
 from voiceCloningWorkBench.services.folderService import FolderChange
 from voiceCloningWorkBench.services.translationService import tr, trNoop
@@ -34,6 +36,8 @@ class FoldersMenu(QMenu):
     statusMessage = Signal(str)
     # The user chose to restart now so a new folder takes effect.
     restartRequested = Signal()
+    # A failure, for a dialog: title and message.
+    errorMessage = Signal(str, str)
 
     def __init__(self, parent: QWidget) -> None:
         super().__init__(tr("App &Folders"), parent)
@@ -43,11 +47,16 @@ class FoldersMenu(QMenu):
             action = self.addAction(tr(menuLabels[kind]))
             action.triggered.connect(partial(self.onChooseFolder, kind))
             self.folderActions[kind] = action
+        self.addSeparator()
+        self.openAction = self.addAction(tr("&Open App Folder"))
+        self.openAction.setObjectName("openAppFolderAction")
+        self.openAction.triggered.connect(self.onOpenAppFolder)
         self.aboutToShow.connect(self.refreshToolTips)
         self.refreshToolTips()
 
     def refreshToolTips(self) -> None:
         """Each item shows the folder in use, and the one coming at the next start."""
+        self.openAction.setToolTip(str(appConfig.dataRootDir))
         for kind, action in self.folderActions.items():
             inUse = folderService.folderInUse(kind)
             chosen = folderService.loadFolder(kind)
@@ -57,6 +66,24 @@ class FoldersMenu(QMenu):
                 action.setToolTip(
                     tr("{inUse}\nFrom the next start: {chosen}").format(inUse=inUse, chosen=chosen)
                 )
+
+    def onOpenAppFolder(self) -> None:
+        """Show Documents\\Voice Cloning Workbench in File Explorer."""
+        try:
+            folder = folderService.appFolder()
+        except OSError as exc:
+            self.errorMessage.emit(
+                tr("App Folders"),
+                tr("Could not open {folder}: {reason}").format(
+                    folder=appConfig.dataRootDir, reason=exc
+                ),
+            )
+            return
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))):
+            self.errorMessage.emit(
+                tr("App Folders"),
+                tr("Could not open {folder} in File Explorer.").format(folder=folder),
+            )
 
     def onChooseFolder(self, kind: str) -> None:
         chosen = self.askForFolder(kind)

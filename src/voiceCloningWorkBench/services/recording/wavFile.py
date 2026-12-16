@@ -16,6 +16,7 @@ from voiceCloningWorkBench.services.translationService import tr
 
 fullScale = 32768
 int16Width = 2
+floatWidth = 4
 
 
 def samplesOf(pcm: bytes) -> array.array:
@@ -63,6 +64,17 @@ def peakLevel(pcm: bytes) -> float:
     if not samples:
         return 0.0
     return min(1.0, max(max(samples), -min(samples)) / fullScale)
+
+
+def applyGain(pcm: bytes, gain: float) -> bytes:
+    """Make 16-bit samples louder or quieter, cut off at full scale as a real input is."""
+    if gain == 1.0:
+        return pcm
+    top = fullScale - 1
+    scaled = array.array(
+        "h", (max(-fullScale, min(top, round(s * gain))) for s in samplesOf(pcm))
+    )
+    return bytesOf(scaled)
 
 
 def floatToInt16(pcm: bytes) -> bytes:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import array
 import time
+import wave
 
 import pytest
 from PySide6.QtMultimedia import QtAudio
@@ -105,6 +106,106 @@ def testAMicrophoneThatGoesQuietIsNoticed(qtbot, tmp_path) -> None:
     with qtbot.waitSignal(recorder.recordingSaved, timeout=5000):
         recorder.checkSource()
     assert "stopped sending sound" in failures[0]
+
+
+def recorderListening() -> AudioRecorder:
+    """A recorder in the state startMonitoring() leaves it in, minus the device."""
+    recorder = AudioRecorder()
+    recorder.source = FakeSource()
+    recorder.monitoring = True
+    recorder.lastDataAt = time.monotonic()
+    return recorder
+
+
+def samplesOf(pcm: bytes) -> list[int]:
+    return list(array.array("h", pcm))
+
+
+def testTheVolumeIsAppliedToTheTake(qtbot, tmp_path) -> None:
+    recorder = recorderMidTake(tmp_path, seconds=10.0)
+    recorder.setVolumeDb(6.0206)  # twice as loud
+    recorder.consume(array.array("h", [8000] * 500).tobytes())
+
+    with qtbot.waitSignal(recorder.recordingSaved, timeout=5000) as saved:
+        recorder.stop()
+
+    with wave.open(str(saved.args[0].path), "rb") as wav:
+        samples = array.array("h", wav.readframes(wav.getnframes()))
+    assert set(samples) == {16000}
+
+
+def testTheMeterShowsTheVolumeToo(qtbot, tmp_path) -> None:
+    recorder = recorderMidTake(tmp_path, seconds=10.0)
+    recorder.setVolumeDb(-6.0206)  # half as loud
+    levels: list[float] = []
+    recorder.levelChanged.connect(levels.append)
+
+    recorder.consume(array.array("h", [16384]).tobytes())
+
+    assert levels == [pytest.approx(0.25, abs=0.001)]
+
+
+def testTheMeterReportsTheLoudestSinceItsLastReport(qtbot, tmp_path) -> None:
+    """Not only the chunk that happens to arrive when a report is due."""
+    recorder = recorderMidTake(tmp_path, seconds=10.0)
+    levels: list[float] = []
+    recorder.levelChanged.connect(levels.append)
+    recorder.lastUpdate = time.monotonic()  # a report has just gone out
+
+    recorder.consume(array.array("h", [16384]).tobytes())
+    recorder.lastUpdate = 0.0  # and now the next is due
+    recorder.consume(array.array("h", [100]).tobytes())
+
+    assert levels == [pytest.approx(0.5)]
+
+
+def testASampleSplitBetweenTwoChunksIsKeptWhole(qtbot, tmp_path) -> None:
+    recorder = recorderMidTake(tmp_path, seconds=10.0)
+    pcm = array.array("h", [1000, 16384]).tobytes()
+
+    recorder.consume(pcm[:3])
+    recorder.consume(pcm[3:])
+
+    assert samplesOf(bytes(recorder.buffer)) == [1000, 16384]
+
+
+def testCheckingTheLevelShowsItAndKeepsNothing(qtbot) -> None:
+    recorder = recorderListening()
+    levels: list[float] = []
+    recorder.levelChanged.connect(levels.append)
+    recorder.recordingSaved.connect(lambda recording: pytest.fail("nothing to save"))
+
+    recorder.consume(array.array("h", [16384] * 500).tobytes())
+    recorder.stop()  # Stop is for takes; it leaves a level check alone
+
+    assert levels == [pytest.approx(0.5)]
+    assert recorder.isMonitoring()
+    assert not recorder.isRecording()
+    assert recorder.buffer == bytearray()
+
+
+def testStoppingTheCheckLetsTheMicrophoneGo(qtbot) -> None:
+    recorder = recorderListening()
+
+    with qtbot.waitSignal(recorder.monitoringChanged) as changed:
+        recorder.stopMonitoring()
+
+    assert changed.args == [False]
+    assert recorder.source is None
+    assert not recorder.isMonitoring()
+
+
+def testAMicrophoneThatGoesQuietDuringACheckIsNoticed(qtbot) -> None:
+    recorder = recorderListening()
+    failures: list[str] = []
+    recorder.recordingFailed.connect(failures.append)
+    recorder.lastDataAt -= stallSeconds + 1
+
+    with qtbot.waitSignal(recorder.monitoringChanged):
+        recorder.checkSource()
+
+    assert "press Check Level again" in failures[0]
+    assert not recorder.isMonitoring()
 
 
 def testTheMeterFollowsTheLoudestSample(qtbot, tmp_path) -> None:

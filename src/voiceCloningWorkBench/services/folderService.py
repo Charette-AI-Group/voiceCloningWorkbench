@@ -230,6 +230,13 @@ def moveContents(move: FolderMove) -> MoveResult:
     return result
 
 
+def appFolder() -> Path:
+    """Documents\\Voice Cloning Workbench, created if need be. Raises OSError if it cannot be."""
+    folder = appConfig.dataRootDir
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
 def keepFolder(kind: str, folder: Path) -> None:
     """Go on using `folder`, after a move into the chosen one failed outright."""
     settingsService.writeValue(settingKey(kind), str(folder))

@@ -47,6 +47,9 @@ dossier par sorte de fichier :
 | `Samples` | Tout ce que l'application a dit |
 | `Models` | Les modèles d'IA que l'application a téléchargés (1,4 à 3 Go chacun) |
 
+Pour l'ouvrir dans l'Explorateur de fichiers, choisissez **Ouvrir le dossier de l'application** en
+bas de **Options > Dossiers de l'application**.
+
 Pour garder l'un d'eux ailleurs, par exemple sur un disque plus grand, choisissez
 **Options > Dossiers de l'application**, puis **Enregistrements...**, **Voix...**,
 **Échantillons parlés...** ou **Modèles...**, et choisissez un dossier. Survoler chacun affiche le
@@ -73,8 +76,9 @@ message mentionne le fichier journal, il s'agit de
 | Problème | Que faire |
 |----------|-----------|
 | « Aucun microphone trouvé » | Branchez-en un et appuyez sur **Actualiser** dans l'onglet Enregistrer la voix. Dans Windows, vérifiez que **Paramètres > Confidentialité et sécurité > Microphone** autorise les applications de bureau. |
-| L'indicateur de niveau reste vide | Le mauvais microphone est choisi, ou il est en sourdine. |
-| L'indicateur affiche **Trop fort - reculez** | Éloignez-vous du microphone ou baissez son niveau d'entrée ; des prises saturées donnent une voix saturée. |
+| L'indicateur de niveau reste vide | Le mauvais microphone est choisi, ou il est en sourdine. Appuyez sur **Vérifier le niveau** pour le tester sans enregistrer. |
+| L'indicateur affiche **Trop fort - baissez le volume** | Déplacez **Volume** vers la gauche, ou éloignez-vous du microphone ; des prises saturées donnent une voix saturée. |
+| L'indicateur affiche **Trop faible - montez le volume** avec **Volume** tout à droite | Montez le niveau du microphone dans Windows : **Paramètres > Système > Son**, choisissez le microphone, puis **Volume d'entrée**. Voir [Régler le volume](record-your-voice.md#régler-le-volume). |
 | Le GPU est grisé | PyTorch a été installé sans CUDA. Voir [Premiers pas](getting-started.md). |
 | « Le GPU manque de mémoire » | Fermez les autres programmes qui utilisent le GPU (jeux, autres outils d'IA), ou choisissez le CPU. |
 | La fenêtre s'ouvre à un endroit ou à une taille peu pratique | Déplacez-la ou redimensionnez-la, puis fermez l'application ; elle rouvrira ainsi. Pour revenir à la taille par défaut, fermez l'application et supprimez la section `[window]` de `%APPDATA%\Voice Cloning Workbench\settings.ini`. |

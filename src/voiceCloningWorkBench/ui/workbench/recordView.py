@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import logging
-import math
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QGroupBox,
@@ -38,20 +37,11 @@ from voiceCloningWorkBench.services.recording.recordingService import (
 )
 from voiceCloningWorkBench.services.translationService import tr, trNoop
 from voiceCloningWorkBench.ui.widgets.reportingView import ReportingView
+from voiceCloningWorkBench.ui.workbench.levelPanel import LevelPanel
 
 logger = logging.getLogger(__name__)
 
 unitLabels = {DurationUnit.seconds: trNoop("Seconds"), DurationUnit.minutes: trNoop("Minutes")}
-# The meter shows the last 60 dB, which is roughly how loud speech sits.
-meterFloorDb = -60.0
-clippingLevel = 0.99
-
-
-def meterPercent(peak: float) -> int:
-    if peak <= 0:
-        return 0
-    decibels = 20 * math.log10(peak)
-    return max(0, min(100, round((decibels - meterFloorDb) / -meterFloorDb * 100)))
 
 
 def loadReadingScript() -> str:
@@ -132,6 +122,8 @@ class RecordView(ReportingView):
         self.refreshInputsButton = QPushButton(tr("Refresh"))
         inputRow.addWidget(self.refreshInputsButton)
         layout.addLayout(inputRow)
+        self.levelPanel = LevelPanel()
+        layout.addWidget(self.levelPanel)
 
         durationRow = QHBoxLayout()
         durationRow.addWidget(QLabel(tr("Record For")))
@@ -178,16 +170,6 @@ class RecordView(ReportingView):
         self.progressBar.setRange(0, 1000)
         self.progressBar.setTextVisible(False)
         layout.addWidget(self.progressBar)
-
-        meterRow = QHBoxLayout()
-        self.levelLabel = QLabel(tr("Input Level"))
-        meterRow.addWidget(self.levelLabel)
-        self.levelMeter = QProgressBar()
-        self.levelMeter.setObjectName("levelMeter")
-        self.levelMeter.setRange(0, 100)
-        self.levelMeter.setTextVisible(False)
-        meterRow.addWidget(self.levelMeter, 1)
-        layout.addLayout(meterRow)
         return group
 
     def buildTakesGroup(self) -> QGroupBox:
@@ -213,6 +195,15 @@ class RecordView(ReportingView):
 
     def connectSignals(self) -> None:
         self.refreshInputsButton.clicked.connect(self.refreshInputs)
+        self.inputCombo.currentIndexChanged.connect(self.onInputChanged)
+        self.levelPanel.volumeChanged.connect(self.recorder.setVolumeDb)
+        self.levelPanel.volumeChosen.connect(
+            lambda volumeDb: workbenchSettings.saveRecordVolume(
+                self.inputCombo.currentData(), volumeDb
+            )
+        )
+        self.levelPanel.checkToggled.connect(self.onCheckToggled)
+        self.recorder.monitoringChanged.connect(self.onMonitoringChanged)
         self.unitCombo.currentIndexChanged.connect(self.onUnitChanged)
         self.durationSpin.valueChanged.connect(self.onDurationChanged)
         self.recordButton.clicked.connect(self.onRecordClicked)
@@ -272,6 +263,7 @@ class RecordView(ReportingView):
 
     def refreshInputs(self) -> None:
         current = self.inputCombo.currentData()
+        self.inputCombo.blockSignals(True)
         self.inputCombo.clear()
         for device in listInputDevices():
             label = (
@@ -282,9 +274,52 @@ class RecordView(ReportingView):
             self.inputCombo.addItem(label, device.deviceId)
             if (current is None and device.isDefault) or device.deviceId == current:
                 self.inputCombo.setCurrentIndex(self.inputCombo.count() - 1)
+        self.inputCombo.blockSignals(False)
         if self.inputCombo.count() == 0:
             self.reportStatus(tr("No microphone found. Plug one in and press Refresh."))
+            self.recorder.stopMonitoring()
+        self.onInputChanged()
         self.updateControls()
+
+    def onInputChanged(self) -> None:
+        """Each microphone keeps its own volume; a level check follows the choice."""
+        microphoneId = self.inputCombo.currentData()
+        volumeDb = workbenchSettings.loadRecordVolume(microphoneId)
+        self.levelPanel.setVolume(volumeDb)
+        self.recorder.setVolumeDb(volumeDb)
+        if self.recorder.isMonitoring() and microphoneId is not None:
+            self.recorder.startMonitoring(microphoneId)
+
+    # Level ---------------------------------------------------------------
+
+    def onCheckToggled(self, checking: bool) -> None:
+        if not checking:
+            self.recorder.stopMonitoring()
+        elif self.inputCombo.count() == 0:
+            self.levelPanel.setChecking(False)
+            self.reportStatus(tr("No microphone found. Plug one in and press Refresh."))
+        else:
+            self.recorder.startMonitoring(self.inputCombo.currentData())
+
+    def onMonitoringChanged(self, monitoring: bool) -> None:
+        self.levelPanel.setChecking(monitoring)
+        if not monitoring:
+            self.levelPanel.showIdle()
+
+    def resumeChecking(self) -> None:
+        """After a take, go back to showing the level if it was being checked."""
+        if self.recorder.isRecording() or self.recorder.isMonitoring():
+            return
+        if self.levelPanel.isChecking() and self.isVisible() and self.inputCombo.count():
+            self.recorder.startMonitoring(self.inputCombo.currentData())
+        else:
+            self.levelPanel.setChecking(False)
+            self.levelPanel.showIdle()
+
+    def hideEvent(self, event) -> None:
+        """No listening to the microphone on the other tabs."""
+        self.recorder.stopMonitoring()
+        super().hideEvent(event)
 
     def onRecordClicked(self) -> None:
         if self.inputCombo.count() == 0:
@@ -303,6 +338,8 @@ class RecordView(ReportingView):
             self.reportStatus(tr("Recording - read the text aloud."))
         else:
             self.reportStatus(tr("Saving the recording..."))
+            # Once the recorder has finished with this take.
+            QTimer.singleShot(0, self.resumeChecking)
         self.updateControls()
 
     def onElapsedChanged(self, seconds: float) -> None:
@@ -311,10 +348,8 @@ class RecordView(ReportingView):
         self.progressBar.setValue(round(1000 * min(1.0, seconds / total)) if total else 0)
 
     def onLevelChanged(self, peak: float) -> None:
-        self.levelMeter.setValue(meterPercent(peak))
-        self.levelLabel.setText(
-            tr("Too Loud - Move Back") if peak >= clippingLevel else tr("Input Level")
-        )
+        if self.recorder.isRecording() or self.recorder.isMonitoring():
+            self.levelPanel.showLevel(peak)
 
     def onRecordingSaved(self, recording: Recording) -> None:
         self.refreshRecordings(select=recording.path.name)
@@ -383,6 +418,7 @@ class RecordView(ReportingView):
         hasSelection = self.takesList.currentItem() is not None
         self.recordButton.setEnabled(not recording and hasInput)
         self.stopButton.setEnabled(recording)
+        self.levelPanel.checkLevelButton.setEnabled(not recording and hasInput)
         for widget in (self.inputCombo, self.refreshInputsButton):
             widget.setEnabled(not recording)
         for widget in (self.durationSpin, self.unitCombo):

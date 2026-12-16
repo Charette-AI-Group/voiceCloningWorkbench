@@ -3,6 +3,10 @@
 QAudioSource delivers audio asynchronously on the interface thread's event
 loop in small chunks, so collecting it never blocks. The one slow step,
 writing the file, runs in the background when the take ends.
+
+The recorder can also just listen, keeping nothing, so the level can be
+checked and the volume set before a take. Either way the volume is applied
+to the sound as it arrives, so the meter shows what will be recorded.
 """
 
 from __future__ import annotations
@@ -23,8 +27,11 @@ from PySide6.QtMultimedia import (
 from voiceCloningWorkBench import appConfig
 from voiceCloningWorkBench.models.recording import AudioInputInfo, Recording
 from voiceCloningWorkBench.services.backgroundTask import runInBackground
+from voiceCloningWorkBench.services.recording.inputLevel import gainOf
 from voiceCloningWorkBench.services.recording.wavFile import (
+    applyGain,
     floatToInt16,
+    floatWidth,
     int16Width,
     peakLevel,
     readRecording,
@@ -94,9 +101,12 @@ def chooseFormat(device: QAudioDevice) -> tuple[QAudioFormat, bool] | None:
 class AudioRecorder(QObject):
     """Records one take at a time and saves it as a WAV file."""
 
+    # The loudest sample since the last report, 0 to 1, after the volume.
     levelChanged = Signal(float)
     elapsedChanged = Signal(float)
     recordingChanged = Signal(bool)
+    # Listening without recording, to check the level.
+    monitoringChanged = Signal(bool)
     # A Recording, once the file is written.
     recordingSaved = Signal(object)
     recordingFailed = Signal(str)
@@ -111,6 +121,12 @@ class AudioRecorder(QObject):
         self.sampleRate = appConfig.recordingSampleRate
         self.channels = appConfig.recordingChannels
         self.arrivesAsFloat = False
+        # Listening only: nothing is kept.
+        self.monitoring = False
+        self.gain = 1.0
+        # The end of a sample split between two chunks.
+        self.carry = b""
+        self.peakSinceUpdate = 0.0
         self.outputPath: Path | None = None
         self.lastUpdate = 0.0
         self.lastDataAt = 0.0
@@ -119,11 +135,51 @@ class AudioRecorder(QObject):
         self.watchdog.timeout.connect(self.checkSource)
 
     def isRecording(self) -> bool:
-        return self.source is not None
+        return self.source is not None and not self.monitoring
+
+    def isMonitoring(self) -> bool:
+        return self.source is not None and self.monitoring
+
+    def setVolumeDb(self, volumeDb: float) -> None:
+        """Takes effect at once, mid-take too."""
+        self.gain = gainOf(volumeDb)
 
     def start(self, deviceId: bytes | None, durationSeconds: float, outputPath: Path) -> None:
         if self.isRecording():
             return
+        # One microphone stream at a time; the caller resumes listening after.
+        self.closeSource()
+        self.buffer = bytearray()
+        self.outputPath = outputPath
+        description = self.openSource(deviceId)
+        if description is None:
+            return
+        self.targetBytes = int(durationSeconds * self.sampleRate) * self.channels * int16Width
+        logger.info("Recording %.1f s from %s", durationSeconds, description)
+        self.recordingChanged.emit(True)
+        self.elapsedChanged.emit(0.0)
+
+    def startMonitoring(self, deviceId: bytes | None) -> None:
+        """Listen to the microphone, keeping nothing, so the level shows on the meter."""
+        if self.isRecording():
+            return
+        self.closeSource()
+        self.monitoring = True
+        if self.openSource(deviceId) is None:
+            self.monitoring = False
+            self.monitoringChanged.emit(False)
+            return
+        self.monitoringChanged.emit(True)
+
+    def stopMonitoring(self) -> None:
+        if not self.isMonitoring():
+            return
+        self.closeSource()
+        self.levelChanged.emit(0.0)
+        self.monitoringChanged.emit(False)
+
+    def openSource(self, deviceId: bytes | None) -> str | None:
+        """Start the microphone; its name, or None once the failure is reported."""
         device = findInputDevice(deviceId)
         if device is None:
             self.recordingFailed.emit(
@@ -132,7 +188,7 @@ class AudioRecorder(QObject):
                     "microphone list."
                 )
             )
-            return
+            return None
         chosen = chooseFormat(device)
         if chosen is None:
             self.recordingFailed.emit(
@@ -141,14 +197,11 @@ class AudioRecorder(QObject):
                     "Choose another microphone."
                 ).format(microphone=device.description())
             )
-            return
+            return None
         audioFormat, self.arrivesAsFloat = chosen
         self.sampleRate = audioFormat.sampleRate()
         self.channels = audioFormat.channelCount()
         self.bytesPerSecond = self.sampleRate * self.channels * int16Width
-        self.targetBytes = int(durationSeconds * self.sampleRate) * self.channels * int16Width
-        self.buffer = bytearray()
-        self.outputPath = outputPath
 
         source = QAudioSource(device, audioFormat, self)
         stream = source.start()
@@ -161,15 +214,25 @@ class AudioRecorder(QObject):
                     "Settings > Privacy & security > Microphone."
                 ).format(microphone=device.description(), error=source.error().name)
             )
-            return
+            return None
         self.source = source
         self.stream = stream
+        self.carry = b""
+        self.peakSinceUpdate = 0.0
         stream.readyRead.connect(self.onReadyRead)
         self.lastDataAt = time.monotonic()
         self.watchdog.start()
-        logger.info("Recording %.1f s from %s", durationSeconds, device.description())
-        self.recordingChanged.emit(True)
-        self.elapsedChanged.emit(0.0)
+        return device.description()
+
+    def closeSource(self) -> None:
+        source = self.source
+        self.source = None
+        self.stream = None
+        self.monitoring = False
+        self.watchdog.stop()
+        if source is not None:
+            source.stop()
+            source.deleteLater()
 
     def elapsedSeconds(self) -> float:
         return len(self.buffer) / self.bytesPerSecond
@@ -180,20 +243,36 @@ class AudioRecorder(QObject):
         self.consume(self.stream.readAll().data())
 
     def consume(self, data: bytes) -> None:
-        """Add a chunk of audio; stops by itself once the length is reached."""
+        """Take a chunk of audio; a take stops by itself once its length is reached."""
+        data = self.wholeSamples(data)
         if self.arrivesAsFloat:
             data = floatToInt16(data)
-        remaining = self.targetBytes - len(self.buffer)
-        self.buffer.extend(data[: max(0, remaining)])
+        data = applyGain(data, self.gain)
+        recording = self.isRecording()
+        if recording:
+            remaining = self.targetBytes - len(self.buffer)
+            self.buffer.extend(data[: max(0, remaining)])
         now = time.monotonic()
         if data:
             self.lastDataAt = now
+        # The loudest of every chunk since the last report, not just the last chunk.
+        self.peakSinceUpdate = max(self.peakSinceUpdate, peakLevel(data))
         if now - self.lastUpdate >= updateIntervalSeconds:
             self.lastUpdate = now
-            self.levelChanged.emit(peakLevel(data))
-            self.elapsedChanged.emit(self.elapsedSeconds())
-        if len(self.buffer) >= self.targetBytes:
+            self.levelChanged.emit(self.peakSinceUpdate)
+            self.peakSinceUpdate = 0.0
+            if recording:
+                self.elapsedChanged.emit(self.elapsedSeconds())
+        if recording and len(self.buffer) >= self.targetBytes:
             self.stop()
+
+    def wholeSamples(self, data: bytes) -> bytes:
+        """Keep back a sample cut in two by the chunking until the rest arrives."""
+        width = floatWidth if self.arrivesAsFloat else int16Width
+        data = self.carry + data
+        usable = len(data) - len(data) % width
+        self.carry = data[usable:]
+        return data[:usable]
 
     def checkSource(self) -> None:
         """Notice a microphone that failed or went quiet mid-take.
@@ -208,6 +287,14 @@ class AudioRecorder(QObject):
         error = source.error()
         if error != QtAudio.Error.NoError:
             logger.warning("Microphone stopped with %s", error.name)
+            if self.monitoring:
+                self.stopListening(
+                    tr(
+                        "The microphone stopped unexpectedly ({error}). Check it is still "
+                        "connected, then press Check Level again."
+                    ).format(error=error.name)
+                )
+                return
             self.finish(
                 tr(
                     "The microphone stopped unexpectedly ({error}). Check it is still "
@@ -216,6 +303,14 @@ class AudioRecorder(QObject):
             )
         elif time.monotonic() - self.lastDataAt > stallSeconds:
             logger.warning("No audio for %.0f s", stallSeconds)
+            if self.monitoring:
+                self.stopListening(
+                    tr(
+                        "The microphone stopped sending sound. Check it is still connected, "
+                        "or choose another one, then press Check Level again."
+                    )
+                )
+                return
             self.finish(
                 tr(
                     "The microphone stopped sending sound. Check it is still connected, "
@@ -223,19 +318,18 @@ class AudioRecorder(QObject):
                 )
             )
 
+    def stopListening(self, failure: str) -> None:
+        self.stopMonitoring()
+        self.recordingFailed.emit(failure)
+
     def stop(self) -> None:
         """End the take early, or on time; either way what was heard is saved."""
         self.finish(failure=None)
 
     def finish(self, failure: str | None) -> None:
-        source = self.source
-        if source is None:
+        if not self.isRecording():
             return
-        self.source = None
-        self.stream = None
-        self.watchdog.stop()
-        source.stop()
-        source.deleteLater()
+        self.closeSource()
         self.recordingChanged.emit(False)
         self.levelChanged.emit(0.0)
         self.elapsedChanged.emit(self.elapsedSeconds())

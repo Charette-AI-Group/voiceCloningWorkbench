@@ -9,6 +9,8 @@ from PySide6.QtWidgets import QApplication
 
 from voiceCloningWorkBench import appConfig
 from voiceCloningWorkBench.services import folderService
+from voiceCloningWorkBench.ui import foldersMenu
+from voiceCloningWorkBench.ui import mainWindow as mainWindowModule
 from voiceCloningWorkBench.ui.dialogs import folderMoveDialog
 from voiceCloningWorkBench.ui.foldersMenu import later, restartNow
 from voiceCloningWorkBench.ui.mainWindow import MainWindow
@@ -32,10 +34,73 @@ def testTheFoldersMenuSitsAboveLanguageAndOffersEachFolder(qtbot) -> None:
     mainWindow = openWindow(qtbot)
 
     options = [a.text() for a in mainWindow.optionsMenu.actions() if not a.isSeparator()]
-    folders = [a.text() for a in mainWindow.foldersMenu.actions()]
+    folders = [a.text() or "---" for a in mainWindow.foldersMenu.actions()]
 
     assert options == ["App &Folders", "&Language", "E&xit"]
-    assert folders == ["&Recordings...", "&Voices...", "Spoken &Samples...", "&Models..."]
+    assert folders == [
+        "&Recordings...",
+        "&Voices...",
+        "Spoken &Samples...",
+        "&Models...",
+        "---",
+        "&Open App Folder",
+    ]
+
+
+def desktopOpening(monkeypatch, opens: bool) -> list[Path]:
+    opened: list[Path] = []
+
+    class Desktop:
+        @staticmethod
+        def openUrl(url) -> bool:
+            opened.append(Path(url.toLocalFile()))
+            return opens
+
+    monkeypatch.setattr(foldersMenu, "QDesktopServices", Desktop)
+    return opened
+
+
+def errorsShown(monkeypatch) -> list[str]:
+    shown: list[str] = []
+    monkeypatch.setattr(
+        mainWindowModule, "showError", lambda parent, title, text: shown.append(text)
+    )
+    return shown
+
+
+def testOpenAppFolderShowsItInFileExplorer(qtbot, monkeypatch) -> None:
+    mainWindow = openWindow(qtbot)
+    opened = desktopOpening(monkeypatch, opens=True)
+    shown = errorsShown(monkeypatch)
+
+    mainWindow.foldersMenu.openAction.trigger()
+
+    assert opened == [appConfig.dataRootDir]
+    assert shown == []
+    assert mainWindow.foldersMenu.openAction.toolTip() == str(appConfig.dataRootDir)
+
+
+def testAnAppFolderThatWillNotOpenSaysSoInADialog(qtbot, monkeypatch) -> None:
+    mainWindow = openWindow(qtbot)
+    desktopOpening(monkeypatch, opens=False)
+    shown = errorsShown(monkeypatch)
+
+    mainWindow.foldersMenu.openAction.trigger()
+
+    assert shown == [f"Could not open {appConfig.dataRootDir} in File Explorer."]
+
+
+def testAnAppFolderThatCannotBeCreatedIsNotOpened(qtbot, monkeypatch, tmp_path) -> None:
+    mainWindow = openWindow(qtbot)
+    opened = desktopOpening(monkeypatch, opens=True)
+    shown = errorsShown(monkeypatch)
+    (tmp_path / "aFile.txt").write_text("x", encoding="utf-8")
+    monkeypatch.setattr(appConfig, "dataRootDir", tmp_path / "aFile.txt" / "App")
+
+    mainWindow.foldersMenu.openAction.trigger()
+
+    assert opened == []
+    assert shown and shown[0].startswith(f"Could not open {tmp_path / 'aFile.txt' / 'App'}: ")
 
 
 def testEachItemShowsTheFolderItUses(qtbot, tmp_path) -> None:

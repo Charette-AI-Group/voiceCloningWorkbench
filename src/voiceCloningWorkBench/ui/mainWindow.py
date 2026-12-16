@@ -151,6 +151,7 @@ class MainWindow(QMainWindow):
         self.foldersMenu = FoldersMenu(self)
         self.foldersMenu.statusMessage.connect(self.showStatus)
         self.foldersMenu.restartRequested.connect(self.onFoldersRestartRequested)
+        self.foldersMenu.errorMessage.connect(self.showError)
         optionsMenu.addMenu(self.foldersMenu)
 
         self.languageMenu = optionsMenu.addMenu(tr("&Language"))

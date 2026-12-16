@@ -1,11 +1,14 @@
-"""Choices remembered between sessions: model, device, recording length."""
+"""Choices remembered between sessions: model, device, recording length and volume."""
 
 from __future__ import annotations
+
+import hashlib
 
 from voiceCloningWorkBench import appConfig
 from voiceCloningWorkBench.models.recording import DurationUnit
 from voiceCloningWorkBench.services import settingsService
 from voiceCloningWorkBench.services.engines.engineRegistry import defaultEngineId
+from voiceCloningWorkBench.services.recording.inputLevel import clampVolume
 
 engineKey = "workbench/engineId"
 deviceKey = "workbench/deviceId"
@@ -19,6 +22,14 @@ def licenseKey(engineId: str) -> str:
 
 def languageKey(engineId: str) -> str:
     return f"languages/{engineId}"
+
+
+def volumeKey(microphoneId: bytes) -> str:
+    """One per microphone: a headset and a webcam need very different volumes.
+
+    Hashed, because Windows' device ids are long and full of braces and dots.
+    """
+    return f"recordVolume/{hashlib.sha1(microphoneId).hexdigest()[:16]}"
 
 
 def readText(key: str, default: str) -> str:
@@ -58,6 +69,21 @@ def loadRecordDuration() -> tuple[int, DurationUnit]:
 def saveRecordDuration(amount: int, unit: DurationUnit) -> None:
     settingsService.writeValue(recordAmountKey, amount)
     settingsService.writeValue(recordUnitKey, unit.value)
+
+
+def loadRecordVolume(microphoneId: bytes | None) -> int:
+    """The recording volume in dB last chosen for this microphone; 0 if none."""
+    if not microphoneId:
+        return 0
+    try:
+        return clampVolume(float(readText(volumeKey(microphoneId), "0")))
+    except ValueError:
+        return 0
+
+
+def saveRecordVolume(microphoneId: bytes | None, volumeDb: int) -> None:
+    if microphoneId:
+        settingsService.writeValue(volumeKey(microphoneId), clampVolume(volumeDb))
 
 
 def isLicenseAccepted(engineId: str) -> bool:

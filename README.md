@@ -97,7 +97,7 @@ Or just double-click **`runApp.cmd`** in the project folder (needs the one-time 
 
 What the app makes, and the AI models it downloads, live in `Documents\Voice Cloning Workbench\`,
 one folder each. **Options > App Folders** moves any of them elsewhere (`ui/foldersMenu.py`,
-`services/folderService.py`):
+`services/folderService.py`), and its **Open App Folder** shows that folder in File Explorer:
 
 | Folder | Contents |
 |--------|----------|
@@ -163,9 +163,9 @@ two differ in sections, steps or table rows, when the French names a button diff
 | Config | `src/voiceCloningWorkBench/appConfig.py` | Paths, recording format, defaults, install commands |
 | Resources | `src/voiceCloningWorkBench/resources/` | Reading passages and `translations/fr.json` |
 | UI | `src/voiceCloningWorkBench/ui/` | Widgets and dialogs only |
-| UI: workbench | `ui/workbench/` | The four tabs: `recordView`, `modelView`, `trainView`, `speakView` |
+| UI: workbench | `ui/workbench/` | The four tabs: `recordView`, `modelView`, `trainView`, `speakView`; `levelPanel` is the Record tab's volume, Check Level and meter |
 | Services | `src/voiceCloningWorkBench/services/` | Business logic (no Qt widgets); settings, theme, window position, interface language and restart at the top level |
-| Services: recording | `services/recording/` | Microphone capture, playback, WAV helpers, the takes folder |
+| Services: recording | `services/recording/` | Microphone capture (recording, or listening only to check the level), the recording volume, playback, WAV helpers, the takes folder; `inputLevel` is the meter's arithmetic |
 | Services: hardware | `services/hardware/` | CPU/GPU detection (PyTorch, then `nvidia-smi`), on a worker thread |
 | Services: engines | `services/engines/` | One adapter per AI model behind `VoiceEngine`; `engineRegistry` lists them; `installService` installs one in a terminal window |
 | Services: cloning | `services/cloning/` | Training and speaking (`voiceCloningService`), the voice library, saved choices, and the job thread |

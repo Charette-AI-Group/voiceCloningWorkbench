@@ -83,6 +83,20 @@ def testAFolderThatCannotBeCreatedFallsBackToTheDefaultForTheSession(tmp_path) -
     assert folderService.savedFolder("models") == blocked
 
 
+def testTheAppFolderIsCreatedToBeOpened() -> None:
+    assert not appConfig.dataRootDir.exists()
+
+    assert folderService.appFolder() == appConfig.dataRootDir
+    assert appConfig.dataRootDir.is_dir()
+
+
+def testAnAppFolderThatCannotBeCreatedSaysWhy(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(appConfig, "dataRootDir", fill(tmp_path, "aFile.txt") / "aFile.txt" / "App")
+
+    with pytest.raises(OSError):
+        folderService.appFolder()
+
+
 def testTheFirstStartMovesTheOldWorkspaceIntoDocuments() -> None:
     fill(appConfig.legacyWorkspaceDir / "recordings", "take-1.wav")
 
