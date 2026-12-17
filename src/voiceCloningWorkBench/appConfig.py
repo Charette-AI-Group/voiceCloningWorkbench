@@ -15,9 +15,8 @@ organizationName = "Charette-AI-Group"
 editorName = "Francois Charette, PhD"
 aiAgentName = "Claude - Opus 5"
 copyrightHolder = "Charette AI Group, LLC"
-# createNewApp rewrites the package name throughout, so this follows the repo
-# it actually creates without anyone having to remember to edit it.
-repoUrl = "https://github.com/Charette-AI-Group/voiceCloningWorkBench"
+# The repo's own spelling, with a small b: the package is voiceCloningWorkBench.
+repoUrl = "https://github.com/Charette-AI-Group/voiceCloningWorkbench"
 
 # Donate button, shared across the Charette AI Group applications so they look
 # like they come from the same place.
