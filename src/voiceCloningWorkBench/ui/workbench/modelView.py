@@ -35,6 +35,7 @@ from voiceCloningWorkBench.services.hardware.hardwareWorker import HardwareWorke
 from voiceCloningWorkBench.services.recording.recordingService import formatDuration
 from voiceCloningWorkBench.services.translationService import tr
 from voiceCloningWorkBench.ui.widgets.reportingView import ReportingView
+from voiceCloningWorkBench.ui.workbench.torchBanner import TorchBanner
 
 detectionWaitMs = 10000
 
@@ -62,6 +63,10 @@ class ModelView(ReportingView):
         self.torchCommand: str | None = None
 
         layout = QVBoxLayout(self)
+        # Above the models while PyTorch is missing: it comes before every one of them.
+        self.torchBanner = TorchBanner()
+        self.torchBanner.setVisible(False)
+        layout.addWidget(self.torchBanner)
         layout.addWidget(self.buildModelGroup(), 3)
         layout.addWidget(self.buildHardwareGroup(), 2)
         self.connectSignals()
@@ -118,6 +123,11 @@ class ModelView(ReportingView):
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(0, 0, 0, 0)
         buttonRow = QHBoxLayout()
+        # Before Install Model, which waits for it: the two read left to right in order.
+        self.installTorchFirstButton = QPushButton(tr("Install PyTorch"))
+        self.installTorchFirstButton.setObjectName("installTorchFirstButton")
+        self.installTorchFirstButton.setVisible(False)
+        buttonRow.addWidget(self.installTorchFirstButton)
         self.installButton = QPushButton(tr("Install Model"))
         self.installButton.setObjectName("installButton")
         buttonRow.addWidget(self.installButton)
@@ -149,7 +159,8 @@ class ModelView(ReportingView):
         layout.addWidget(self.hardwareNotesLabel)
 
         buttonRow = QHBoxLayout()
-        # Shown once detection finds PyTorch missing, or unable to use the GPU.
+        # Shown once detection finds a PyTorch that cannot use the GPU. A missing
+        # PyTorch is the banner's business, at the top of the tab.
         self.installTorchButton = QPushButton(tr("Install PyTorch"))
         self.installTorchButton.setObjectName("installTorchButton")
         self.installTorchButton.setVisible(False)
@@ -173,6 +184,8 @@ class ModelView(ReportingView):
         self.licenseCheck.toggled.connect(self.onLicenseToggled)
         self.installButton.clicked.connect(self.onInstallClicked)
         self.installTorchButton.clicked.connect(self.onInstallTorchClicked)
+        self.installTorchFirstButton.clicked.connect(self.onInstallTorchClicked)
+        self.torchBanner.installClicked.connect(self.onInstallTorchClicked)
         self.detectButton.clicked.connect(self.startDetection)
         self.deviceGroup.buttonToggled.connect(self.onDeviceToggled)
 
@@ -256,15 +269,12 @@ class ModelView(ReportingView):
         elif not missing:
             status = tr("Installed. {note}").format(note=tr(info.downloadNote))
         elif missing == ["torch"]:
-            status = tr(
-                "Installed, but PyTorch is missing: install it with Install PyTorch under "
-                "Hardware below."
-            )
+            status = tr("Installed, but PyTorch is missing: press Install PyTorch.")
         elif needsTorch:
             # Installing the model first would pull in a PyTorch that cannot use the GPU.
             status = tr(
-                "Not installed. Every model also needs PyTorch, which is missing: install it "
-                "first with Install PyTorch under Hardware below, then install the model here."
+                "Not installed. PyTorch comes first: press Install PyTorch, then Install "
+                "Model once the app has started again."
             )
         elif first:
             status = tr(
@@ -275,8 +285,13 @@ class ModelView(ReportingView):
             status = tr("Not installed yet.")
         self.statusLabel.setText(status)
         offerInstall = bool(setupProblem) or (bool(missing) and missing != ["torch"])
-        self.installPanel.setVisible(offerInstall)
+        # Once detection has said which PyTorch this computer should have.
+        offerTorch = needsTorch and self.torchCommand is not None
+        self.installPanel.setVisible(offerInstall or offerTorch)
+        self.installTorchFirstButton.setVisible(offerTorch)
+        self.installButton.setVisible(offerInstall)
         self.installButton.setEnabled(offerInstall and not needsTorch and not first)
+        self.installExplanationLabel.setVisible(offerInstall)
         self.installExplanationLabel.setText(
             self.installExplanation(info.displayName, info.installCommand)
         )
@@ -365,7 +380,11 @@ class ModelView(ReportingView):
         self.hardwareNotesLabel.setText("\n\n".join(info.notes))
         self.hardwareNotesLabel.setVisible(bool(info.notes))
         self.torchCommand = torchInstallCommand(info)
-        self.installTorchButton.setVisible(self.torchCommand is not None)
+        torchMissing = info.torchVersion is None
+        self.torchBanner.setVisible(torchMissing and self.torchCommand is not None)
+        self.installTorchButton.setVisible(self.torchCommand is not None and not torchMissing)
+        if self.engines:
+            self.showInstallState(self.selectedEngine())
         self.fillDevices(info)
         device = info.device(self.selectedDeviceId())
         label = describeDevice(device) if device else tr("CPU")

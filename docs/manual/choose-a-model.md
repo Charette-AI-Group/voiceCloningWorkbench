@@ -44,9 +44,10 @@ the `Models` folder. They do not download again: the status then reads *Installe
 and loading the model takes seconds rather than minutes.
 
 The app closes because Windows does not let an install replace files that a running program is
-using. If PyTorch is missing, the button is greyed out: install PyTorch first, with
-**Install PyTorch** under the hardware (below), because a model installed without it brings a
-PyTorch that cannot use the GPU.
+using. If PyTorch is missing, the button is greyed out, and **Install PyTorch** stands beside it:
+install PyTorch first, because a model installed without it brings a PyTorch that cannot use the
+GPU. Since that holds for every model, a banner across the top of the tab says it too, with the
+same button, until PyTorch is installed.
 
 The button also appears when a model is installed but not usable yet, for example when another
 install changed a library it relies on. Installing it again puts back what it needs.
@@ -58,8 +59,9 @@ The app finds your processor and any NVIDIA graphics card, and lists them under
 the graphics card free for something else.
 
 A GPU shown greyed out with *(needs PyTorch with CUDA)* is there, but PyTorch was installed without
-support for it, or not at all. Press **Install PyTorch**: it installs the version the GPU needs, in
-place of the one there, and the app starts again. The note under the list gives the command it
+support for it, or not at all. Press **Install PyTorch**, below the list, or in the banner at the
+top of the tab when PyTorch is missing altogether: it installs the version the GPU needs, in place
+of any there, and the app starts again. The note under the list gives the command it
 runs. **Detect Again** looks again without restarting, for example after a driver update.
 
 The choice applies to both training and speaking.

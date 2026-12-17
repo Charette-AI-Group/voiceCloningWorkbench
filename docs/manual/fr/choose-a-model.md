@@ -49,8 +49,10 @@ secondes plutôt que quelques minutes.
 
 L'application se ferme parce que Windows ne permet pas à une installation de remplacer des
 fichiers qu'un programme en cours d'exécution utilise. Si PyTorch est manquant, le bouton est
-grisé : installez d'abord PyTorch, avec **Installer PyTorch** sous le matériel (plus bas), car un
-modèle installé sans lui apporte un PyTorch qui ne peut pas utiliser le GPU.
+grisé, et **Installer PyTorch** se trouve à côté : installez d'abord PyTorch, car un modèle installé
+sans lui apporte un PyTorch qui ne peut pas utiliser le GPU. Comme cela vaut pour tous les modèles,
+un bandeau en haut de l'onglet le dit aussi, avec le même bouton, jusqu'à ce que PyTorch soit
+installé.
 
 Le bouton apparaît aussi quand un modèle est installé mais pas encore utilisable, par exemple
 quand une autre installation a modifié une bibliothèque dont il dépend. L'installer de nouveau
@@ -63,8 +65,9 @@ L'application détecte votre processeur et toute carte graphique NVIDIA, et les 
 le CPU pour laisser la carte graphique libre pour autre chose.
 
 Un GPU grisé avec la mention *(nécessite PyTorch avec CUDA)* est bien là, mais PyTorch a été
-installé sans sa prise en charge, ou pas du tout. Appuyez sur **Installer PyTorch** : il installe
-la version dont le GPU a besoin, à la place de celle qui est là, et l'application redémarre. La
+installé sans sa prise en charge, ou pas du tout. Appuyez sur **Installer PyTorch**, sous la
+liste, ou dans le bandeau en haut de l'onglet quand PyTorch manque complètement : il installe la
+version dont le GPU a besoin, à la place de celle qui est là, et l'application redémarre. La
 note sous la liste donne la commande qu'il exécute. **Détecter de nouveau** vérifie de nouveau sans
 redémarrer, par exemple après une mise à jour du pilote.
 

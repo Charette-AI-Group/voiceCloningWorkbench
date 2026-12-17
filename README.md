@@ -54,9 +54,11 @@ CPU only:
 pip install torch torchaudio torchcodec
 ```
 
-The **Choose Model** tab shows what it found: the GPU, and whether this PyTorch can use it. Its
-**Install PyTorch** button runs the right one of these for this computer, the way Install Model
-does below, and it appears only when PyTorch is missing or cannot use the NVIDIA GPU that is there.
+The **Choose Model** tab shows what it found: the GPU, and whether this PyTorch can use it. While
+PyTorch is missing, a banner across the top of the tab (`ui/workbench/torchBanner.py`) says every
+model needs it first, and its **Install PyTorch** button, which also stands beside each greyed
+Install Model, runs the right one of these for this computer, the way Install Model does below. A
+PyTorch that cannot use the NVIDIA GPU that is there gets the button under Hardware instead.
 Replacing a CPU-only PyTorch takes `pip install --force-reinstall --no-deps ...` from the CUDA
 index (`appConfig.torchCudaReplaceCommand`): plain `pip install torch` sees torch installed and
 leaves it.
@@ -283,7 +285,7 @@ two differ in sections, steps or table rows, when the French names a button diff
 | Config | `src/voiceCloningWorkBench/appConfig.py` | Paths, recording format, defaults, install commands |
 | Resources | `src/voiceCloningWorkBench/resources/` | Reading passages, `translations/fr.json`, and the app icon (`.ico`, `.png`) drawn by `tools/makeIcons.py` |
 | UI | `src/voiceCloningWorkBench/ui/` | Widgets and dialogs only |
-| UI: workbench | `ui/workbench/` | The four tabs: `recordView`, `modelView`, `trainView`, `speakView`; `levelPanel` is the Record tab's volume, Check Level and meter; `samplesPanel` is the Test Voice tab's list of samples |
+| UI: workbench | `ui/workbench/` | The four tabs: `recordView`, `modelView`, `trainView`, `speakView`; `levelPanel` is the Record tab's volume, Check Level and meter; `samplesPanel` is the Test Voice tab's list of samples; `torchBanner` is Choose Model's banner while PyTorch is missing |
 | Services | `src/voiceCloningWorkBench/services/` | Business logic (no Qt widgets); settings, theme, window position, interface language and restart at the top level |
 | Services: recording | `services/recording/` | Microphone capture (recording, or listening only to check the level), the recording volume, playback, WAV helpers, the takes folder; `inputLevel` is the meter's arithmetic |
 | Services: hardware | `services/hardware/` | CPU/GPU detection (PyTorch, then `nvidia-smi`), on a worker thread |

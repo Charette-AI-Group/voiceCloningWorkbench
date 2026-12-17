@@ -36,6 +36,7 @@ from voiceCloningWorkBench.ui.dialogs.renameVoiceDialog import RenameVoiceDialog
 from voiceCloningWorkBench.ui.workbench.modelView import ModelView
 from voiceCloningWorkBench.ui.workbench.recordView import RecordView
 from voiceCloningWorkBench.ui.workbench.speakView import SpeakView, describeVoice
+from voiceCloningWorkBench.ui.workbench.torchBanner import TorchBanner
 from voiceCloningWorkBench.ui.workbench.trainView import TrainView
 
 testMicrophone = AudioInputInfo(b"mic-1", "Test Microphone", True)
@@ -422,16 +423,21 @@ def detected(view: ModelView, qtbot, monkeypatch, torch: bool, cuda: bool) -> No
 
 def testInstallPyTorchAppearsOnlyWhenThereIsSomethingToInstall(qtbot, monkeypatch) -> None:
     view = makeModelView(qtbot)
-    assert view.installTorchButton.isHidden()  # nothing known before detection
+    # Nothing known before detection.
+    assert view.torchBanner.isHidden() and view.installTorchButton.isHidden()
 
     detected(view, qtbot, monkeypatch, torch=True, cuda=True)
-    assert view.installTorchButton.isHidden()
+    assert view.torchBanner.isHidden() and view.installTorchButton.isHidden()
 
+    # Missing: the banner across the top says so, for every model, and installs it.
     detected(view, qtbot, monkeypatch, torch=False, cuda=False)
-    assert not view.installTorchButton.isHidden()
+    assert not view.torchBanner.isHidden()
+    assert view.installTorchButton.isHidden()
     assert view.torchCommand == appConfig.torchCudaInstallCommand
 
+    # There, but blind to the GPU: models still work, so only the hardware says so.
     detected(view, qtbot, monkeypatch, torch=True, cuda=False)
+    assert view.torchBanner.isHidden()
     assert not view.installTorchButton.isHidden()
     assert view.torchCommand == appConfig.torchCudaReplaceCommand
 
@@ -448,19 +454,58 @@ def testInstallPyTorchAsksThenHandsTheCommandToTheWindow(qtbot, monkeypatch) -> 
         return len(asked) > 1  # Cancel the first time, Install the second
 
     monkeypatch.setattr(view, "confirmInstall", answer)
-    view.installTorchButton.click()
+    view.torchBanner.installButton.click()
     assert requested == []
-    view.installTorchButton.click()
+    view.installTorchFirstButton.click()
 
     assert asked == [("PyTorch", "Install PyTorch")] * 2
     assert requested == [("PyTorch", appConfig.torchCudaInstallCommand)]
 
 
-def testWithoutPyTorchAModelSaysToUseInstallPyTorch(qtbot, monkeypatch) -> None:
+def testWithoutPyTorchInstallPyTorchStandsBesideTheGreyedInstallModel(
+    qtbot, monkeypatch
+) -> None:
     installedAs(monkeypatch, ["torch", "TTS"])
     view = makeModelView(qtbot)
+    assert "press Install PyTorch, then Install Model" in view.statusLabel.text()
+    # Not before detection has said which PyTorch this computer should have.
+    assert view.installTorchFirstButton.isHidden()
 
-    assert "Install PyTorch under Hardware below" in view.statusLabel.text()
+    detected(view, qtbot, monkeypatch, torch=False, cuda=False)
+
+    assert not view.installTorchFirstButton.isHidden()
+    assert not view.installButton.isHidden()
+    assert not view.installButton.isEnabled()
+    assert not view.installExplanationLabel.isHidden()
+
+
+def testAModelMissingOnlyPyTorchOffersOnlyPyTorch(qtbot, monkeypatch) -> None:
+    installedAs(monkeypatch, ["torch"])
+    view = makeModelView(qtbot)
+    detected(view, qtbot, monkeypatch, torch=False, cuda=False)
+
+    assert view.statusLabel.text().endswith("press Install PyTorch.")
+    assert not view.installTorchFirstButton.isHidden()
+    assert view.installButton.isHidden()
+    assert view.installExplanationLabel.isHidden()
+
+
+def testWithPyTorchThereIsNoInstallPyTorchBesideInstallModel(qtbot, monkeypatch) -> None:
+    installedAs(monkeypatch, ["TTS"])
+    view = makeModelView(qtbot)
+    detected(view, qtbot, monkeypatch, torch=True, cuda=True)
+
+    assert view.installTorchFirstButton.isHidden()
+    assert view.torchBanner.isHidden()
+
+
+def testTheBannerTakesItsColourFromTheTheme(qtbot) -> None:
+    banner = TorchBanner()
+    qtbot.addWidget(banner)
+    accent = QApplication.palette().color(QPalette.ColorRole.Highlight).name()
+
+    assert accent in banner.styleSheet()
+    assert banner.installButton.text() == "Install PyTorch"
 
 
 def testChoosingAModelIsRememberedAndAnnounced(qtbot) -> None:

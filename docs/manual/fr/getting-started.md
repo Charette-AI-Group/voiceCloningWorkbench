@@ -21,15 +21,20 @@ choisissez **Informations complémentaires**, puis **Exécuter quand même**.
 
 ## 2. PyTorch
 
-Sur **2. Choisir le modèle**, sous **Matériel pour l'entraînement et la synthèse**, appuyez sur
-**Installer PyTorch**. Il installe la version adaptée à cet ordinateur : la version GPU s'il a
+Tous les modèles vocaux fonctionnent avec PyTorch : il passe donc d'abord, une seule fois, pour
+tous. Tant qu'il est manquant, un bandeau en haut de **2. Choisir le modèle** l'indique, et le
+bouton **Installer le modèle** de chaque modèle est grisé. Appuyez sur **Installer PyTorch**, dans
+le bandeau ou à côté du bouton **Installer le modèle** grisé. Il installe la version adaptée à cet
+ordinateur : la version GPU s'il a
 une carte graphique NVIDIA, sur laquelle l'entraînement et la synthèse sont bien plus rapides,
 sinon la version CPU. Comme pour un modèle, l'application vous le demande d'abord, puis se ferme,
 et une fenêtre de terminal exécute l'installation, un téléchargement de plusieurs gigaoctets pour
 la version GPU. Une fois terminé, l'application redémarre d'elle-même.
 
-Le bouton n'apparaît que s'il y a quelque chose à installer : quand PyTorch est manquant, ou qu'il
-ne peut pas utiliser la carte NVIDIA présente. La note au-dessus donne la commande qu'il exécute.
+Quand PyTorch est là mais ne peut pas utiliser la carte NVIDIA, il n'y a pas de bandeau, et les
+modèles fonctionnent quand même, sur le CPU. **Installer PyTorch** se trouve alors sous
+**Matériel pour l'entraînement et la synthèse**, et le remplace par la version GPU. La note
+au-dessus donne la commande qu'il exécute.
 
 Si vous lancez l'application depuis son dossier source, vous pouvez plutôt exécuter cette commande
 dans son environnement activé, puis redémarrer l'application. Avec une carte NVIDIA :

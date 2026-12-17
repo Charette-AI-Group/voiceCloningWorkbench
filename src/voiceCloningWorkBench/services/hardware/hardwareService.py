@@ -132,8 +132,8 @@ def detectHardware(
     if torch is None:
         notes.append(
             tr(
-                "PyTorch is not installed, so no model can run yet. Press Install PyTorch "
-                "below, which runs:\n{command}"
+                "PyTorch is not installed, so no model can run yet. Install PyTorch, at the "
+                "top of this tab, runs:\n{command}"
             ).format(command=command)
         )
     elif command:

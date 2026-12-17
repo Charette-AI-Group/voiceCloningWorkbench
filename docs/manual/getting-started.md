@@ -20,14 +20,17 @@ signed, so the first time Windows may say it protected your PC: choose **More in
 
 ## 2. PyTorch
 
-On **2. Choose Model**, under **Hardware For Training And Speaking**, press **Install PyTorch**.
+Every voice model runs on PyTorch, so it comes first, once, for all of them. While it is missing,
+a banner across the top of **2. Choose Model** says so, and every model's **Install Model** button
+is greyed out. Press **Install PyTorch**, in the banner or beside the greyed **Install Model**.
 It installs the version for this computer: the GPU build if it has an NVIDIA graphics card, where
 training and speaking are many times faster, otherwise the CPU build. As with a model, the app
 asks first, then closes, and a terminal window runs the install, a download of several gigabytes
 for the GPU build. When it is over, the app starts again by itself.
 
-The button shows only when there is something to install: when PyTorch is missing, or when it
-cannot use the NVIDIA card that is there. The note above it gives the command it runs.
+When PyTorch is there but cannot use the NVIDIA card, there is no banner, and the models still
+work, on the CPU. **Install PyTorch** is then under **Hardware For Training And Speaking**, and
+replaces it with the GPU build. The note above it gives the command it runs.
 
 When you run the app from its source folder, you can instead run that command in its activated
 environment, then restart the app. With an NVIDIA card:
