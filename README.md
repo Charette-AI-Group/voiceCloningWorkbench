@@ -299,5 +299,14 @@ model between jobs, so the window never freezes and a model loads once. To add a
 
 See `AGENTS.md` for architecture and naming conventions (for you and AI agents).
 
+## Licence
+
+The app is under the [MIT License](LICENSE), © 2026 Charette AI Group, LLC. That covers this
+repository's code, not the voice models the app downloads: each has its own licence, given in the
+table under [Voice models](#voice-models), and Coqui XTTS-v2 (CPML) and both F5-TTS models
+(CC BY-NC) are for non-commercial use only. The packaged app also carries Python and Qt (through
+PySide6), under their own licences, in its `python\` folder; its copy of this licence is
+`LICENSE.txt`, beside `VoiceCloningWorkbench.exe`.
+
 ---
 *Created from the Qt App Template.*

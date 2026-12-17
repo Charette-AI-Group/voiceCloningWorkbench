@@ -111,6 +111,7 @@ expectedPayload = [
     Path("python/Lib/site-packages/PySide6/translations/qtbase_fr.qm"),
     Path("docs/manual/README.md"),
     Path("docs/manual/fr/README.md"),
+    Path("LICENSE.txt"),
 ]
 # Nothing here belongs to a user, and nothing from development should ride
 # along - least of all PyTorch, which Install PyTorch picks for each computer.
@@ -184,6 +185,8 @@ def trimQt() -> int:
 
 def copyDocs() -> None:
     shutil.copytree(projectRoot / "docs" / "manual", distDir / "docs" / "manual")
+    # MIT asks for the notice in every copy, and .txt opens with a double-click.
+    shutil.copyfile(projectRoot / "LICENSE", distDir / "LICENSE.txt")
 
 
 def assemblyInfo() -> str:
