@@ -39,6 +39,7 @@ from voiceCloningWorkBench.services.recording.audioPlayer import AudioPlayer
 from voiceCloningWorkBench.services.recording.recordingService import formatDuration
 from voiceCloningWorkBench.services.translationService import tr, trNoop
 from voiceCloningWorkBench.ui.dialogs.renameVoiceDialog import askNewName
+from voiceCloningWorkBench.ui.widgets.comboSizing import shrinkToFit
 from voiceCloningWorkBench.ui.widgets.reportingView import ReportingView
 from voiceCloningWorkBench.ui.workbench.samplesPanel import SamplesPanel
 
@@ -101,6 +102,7 @@ class SpeakView(ReportingView):
         row = QHBoxLayout()
         self.voiceCombo = QComboBox()
         self.voiceCombo.setObjectName("voiceCombo")
+        shrinkToFit(self.voiceCombo)
         row.addWidget(self.voiceCombo, 1)
         self.refreshVoicesButton = QPushButton(tr("Refresh"))
         self.renameVoiceButton = QPushButton(tr("Rename Voice..."))

@@ -75,16 +75,22 @@ class LevelPanel(QWidget):
         self.checkLevelButton.setToolTip(
             tr("Listen to the microphone without recording, to set the volume before a take.")
         )
+        self.fitCheckLevelButton()
         layout.addWidget(self.checkLevelButton, 0, 3)
 
-        # Level with the bar, not with the bar and its scale together.
-        layout.addWidget(QLabel(tr("Input Level")), 1, 0, Qt.AlignmentFlag.AlignTop)
+        # Level with the bar, not with the bar and its scale together. Wraps
+        # rather than widen the window, which is what "Niveau d'entrée" did.
+        inputLevelLabel = QLabel(tr("Input Level"))
+        inputLevelLabel.setWordWrap(True)
+        layout.addWidget(inputLevelLabel, 1, 0, Qt.AlignmentFlag.AlignTop)
         self.levelMeter = LevelMeter()
         self.levelMeter.setObjectName("levelMeter")
         self.levelMeter.setAccessibleName(tr("Input Level"))
         layout.addWidget(self.levelMeter, 1, 1, 1, 3)
         self.verdictLabel = QLabel()
         self.verdictLabel.setObjectName("verdictLabel")
+        # On one line it set the whole window's minimum width.
+        self.verdictLabel.setWordWrap(True)
         layout.addWidget(self.verdictLabel, 2, 1, 1, 3)
         layout.setColumnStretch(1, 1)
 
@@ -94,6 +100,17 @@ class LevelPanel(QWidget):
         )
         self.checkLevelButton.toggled.connect(self.onCheckToggled)
         self.showIdle()
+
+    def fitCheckLevelButton(self) -> None:
+        """As wide as its wider label, so pressing it neither moves the row nor
+        widens the window's minimum: "Stop Checking" is the longer one in French.
+        """
+        button = self.checkLevelButton
+        widths = []
+        for text in (tr("Stop Checking"), tr("Check Level")):
+            button.setText(text)
+            widths.append(button.sizeHint().width())
+        button.setMinimumWidth(max(widths))
 
     def volumeDb(self) -> int:
         return self.volumeSlider.value()

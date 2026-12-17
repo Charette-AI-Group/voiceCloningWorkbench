@@ -36,6 +36,7 @@ from voiceCloningWorkBench.services.recording.recordingService import (
     totalSeconds,
 )
 from voiceCloningWorkBench.services.translationService import tr, trNoop
+from voiceCloningWorkBench.ui.widgets.comboSizing import shrinkToFit
 from voiceCloningWorkBench.ui.widgets.reportingView import ReportingView
 from voiceCloningWorkBench.ui.workbench.levelPanel import LevelPanel
 
@@ -132,6 +133,7 @@ class RecordView(ReportingView):
         inputRow.addWidget(QLabel(tr("Microphone")))
         self.inputCombo = QComboBox()
         self.inputCombo.setObjectName("inputCombo")
+        shrinkToFit(self.inputCombo)
         inputRow.addWidget(self.inputCombo, 1)
         self.refreshInputsButton = QPushButton(tr("Refresh"))
         inputRow.addWidget(self.refreshInputsButton)
@@ -194,6 +196,7 @@ class RecordView(ReportingView):
         layout.addWidget(self.takesList, 1)
         self.totalLabel = QLabel()
         self.totalLabel.setObjectName("totalLabel")
+        self.totalLabel.setWordWrap(True)
         layout.addWidget(self.totalLabel)
 
         buttonRow = QHBoxLayout()

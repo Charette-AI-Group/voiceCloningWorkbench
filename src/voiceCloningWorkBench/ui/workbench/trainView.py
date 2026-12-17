@@ -95,7 +95,9 @@ class TrainView(ReportingView):
         self.summaryLabel.setObjectName("trainSummaryLabel")
         self.summaryLabel.setWordWrap(True)
         summaryLayout.addWidget(self.summaryLabel)
-        summaryLayout.addWidget(QLabel(tr("Change these on the Choose Model tab.")))
+        changeHint = QLabel(tr("Change these on the Choose Model tab."))
+        changeHint.setWordWrap(True)
+        summaryLayout.addWidget(changeHint)
         column.addWidget(summaryGroup)
 
         voiceGroup = QGroupBox(tr("New Voice"))
