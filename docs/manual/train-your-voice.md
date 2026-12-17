@@ -4,7 +4,9 @@ Tab **3. Train Voice**.
 
 The top of the tab shows the model and hardware chosen on **2. Choose Model**.
 
-1. **Voice Name**: what to call this voice, e.g. *My Voice* or *Morning Voice*.
+1. **Voice Name**: what to call this voice, e.g. *My Voice* or *Morning Voice*. Each voice needs a
+   name of its own: if one already has this name, the app offers the next free one, such as
+   *My Voice 2*. Press **Use the New Name** to train under it, or **Cancel** to choose another.
 2. **Language You Spoke**: the language of your recordings.
 3. **Recordings To Learn From**: every take is ticked. Untick any you do not want, such as one with
    a cough or background noise. The line below says how much you have selected and how much the

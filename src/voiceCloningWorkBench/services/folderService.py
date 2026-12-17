@@ -1,8 +1,10 @@
 """The folders the app keeps its files in, and moving them when the user picks new ones.
 
-There are four: recordings, trained voices, spoken samples, and the AI models
-the libraries download. Each defaults to a subfolder of Documents\\Voice
-Cloning Workbench and can be changed under Options > App Folders.
+There are five: the user's original voices (the takes they record), the
+voices cloned from them, the samples the app speaks, the favourites the user
+keeps of them, and the AI models the libraries download.
+Each defaults to a subfolder of Documents\\Voice Cloning Workbench and can be
+changed under Options > File Locations.
 
 A change applies at the next start, and so does moving the old folder's
 contents. By then nothing is holding a file open. A loaded model in
@@ -28,28 +30,38 @@ logger = logging.getLogger(__name__)
 recordingsKind = "recordings"
 voicesKind = "voices"
 samplesKind = "samples"
+favoritesKind = "favorites"
 modelsKind = "models"
-folderKinds = (recordingsKind, voicesKind, samplesKind, modelsKind)
+folderKinds = (recordingsKind, voicesKind, samplesKind, favoritesKind, modelsKind)
 # The subfolder of appConfig.dataRootDir each kind defaults to. Not translated:
 # switching the interface language must not move anyone's files.
 folderNames = {
-    recordingsKind: "Recordings",
-    voicesKind: "Voices",
-    samplesKind: "Samples",
+    recordingsKind: "Original Voices",
+    voicesKind: "Cloned Voices",
+    samplesKind: "Generated Samples",
+    favoritesKind: "Favorite Samples",
     modelsKind: "Models",
+}
+# Default subfolders that have since been renamed, under their old names.
+formerFolderNames = {
+    recordingsKind: ("Recordings",),
+    voicesKind: ("Voices",),
+    samplesKind: ("Samples",),
 }
 # The appConfig attribute each kind is read from by the rest of the app.
 configNames = {
     recordingsKind: "recordingsDir",
     voicesKind: "voicesDir",
     samplesKind: "samplesDir",
+    favoritesKind: "favoritesDir",
     modelsKind: "modelsDir",
 }
 # What each folder holds, as it reads inside a sentence.
 kindNames = {
-    recordingsKind: trNoop("recordings"),
-    voicesKind: trNoop("voices"),
-    samplesKind: trNoop("spoken samples"),
+    recordingsKind: trNoop("original voices"),
+    voicesKind: trNoop("cloned voices"),
+    samplesKind: trNoop("generated samples"),
+    favoritesKind: trNoop("favorite samples"),
     modelsKind: trNoop("models"),
 }
 # Kinds that used to live in appConfig.legacyWorkspaceDir, under these names.
@@ -181,6 +193,30 @@ def chooseFolder(kind: str, folder: Path, moveFrom: Path | None) -> None:
         settingsService.removeValue(pendingKey(kind))
     else:
         settingsService.writeValue(pendingKey(kind), str(moveFrom))
+
+
+def followRenamedDefaults() -> None:
+    """Carry a default folder the app has since renamed over to its new name.
+
+    Only where it is still the one in use: a folder the user chose stays
+    theirs. Whatever is in it moves with the other startup moves; an empty
+    one, which the app made, is tidied away.
+    """
+    for kind, oldNames in formerFolderNames.items():
+        for oldName in oldNames:
+            old = appConfig.dataRootDir / oldName
+            saved = savedFolder(kind)
+            if saved is not None and normalized(saved) != normalized(old):
+                continue
+            if itemCount(old):
+                chooseFolder(kind, defaultFolder(kind), moveFrom=old)
+                continue
+            if saved is not None:
+                chooseFolder(kind, defaultFolder(kind), moveFrom=None)
+            try:
+                old.rmdir()
+            except OSError:
+                pass  # Not there, which is usual, or not empty after all.
 
 
 def startupMoves() -> list[FolderMove]:

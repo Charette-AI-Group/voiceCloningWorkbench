@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from functools import cache
 
+from voiceCloningWorkBench.models.engineInfo import EngineInfo
 from voiceCloningWorkBench.services.engines.chatterboxEngine import ChatterboxEngine
 from voiceCloningWorkBench.services.engines.f5TtsEngine import F5TtsEngine
 from voiceCloningWorkBench.services.engines.voiceEngine import VoiceEngine
@@ -26,3 +27,11 @@ def engineById(engineId: str) -> VoiceEngine:
         if engine.info.engineId == engineId:
             return engine
     raise KeyError(f"No voice model called {engineId!r} is available.")
+
+
+def infoFor(engineId: str) -> EngineInfo | None:
+    """The model's description, or None for one this version does not offer."""
+    try:
+        return engineById(engineId).info
+    except KeyError:
+        return None

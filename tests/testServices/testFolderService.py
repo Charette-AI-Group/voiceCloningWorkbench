@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from conftest import shippedPaths
 from PySide6.QtCore import QStandardPaths
 
 from voiceCloningWorkBench import appConfig
@@ -22,20 +23,26 @@ def fill(folder: Path, *names: str) -> Path:
 def testEachFolderDefaultsToItsOwnSubfolderOfTheAppsDocumentsFolder() -> None:
     names = [folderService.defaultFolder(kind).name for kind in folderKinds]
 
-    assert names == ["Recordings", "Voices", "Samples", "Models"]
+    assert names == [
+        "Original Voices",
+        "Cloned Voices",
+        "Generated Samples",
+        "Favorite Samples",
+        "Models",
+    ]
     for kind in folderKinds:
         assert folderService.defaultFolder(kind).parent == appConfig.dataRootDir
 
 
-def testTheRealDefaultIsTheAppsFolderInDocuments(monkeypatch) -> None:
-    """The test isolation hides it everywhere else; nothing here writes anywhere."""
-    monkeypatch.undo()
+def testTheRealDefaultIsTheAppsFolderInDocuments() -> None:
+    """As shipped: the test isolation points these at a test folder everywhere else."""
     documents = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
+    shipped = shippedPaths
 
-    assert appConfig.documentsDir == Path(documents)
-    assert appConfig.dataRootDir == appConfig.documentsDir / "Voice Cloning Workbench"
-    assert appConfig.modelsDir == appConfig.dataRootDir / "Models"
-    assert appConfig.settingsFile.parent == appConfig.appDataDir  # settings stay in AppData
+    assert shipped["documentsDir"] == Path(documents)
+    assert shipped["dataRootDir"] == shipped["documentsDir"] / "Voice Cloning Workbench"
+    assert shipped["modelsDir"] == shipped["dataRootDir"] / "Models"
+    assert shipped["settingsFile"].parent == shipped["appDataDir"]  # settings stay in AppData
 
 
 def testStartingUpCreatesThePinsAndUsesTheFolders(tmp_path) -> None:
@@ -179,6 +186,75 @@ def testWholeModelFoldersMove(tmp_path) -> None:
     assert (moved / "model.pth").exists()
 
 
+# Default folders renamed since: kind, old name, and something that was in it.
+renamedFolders = [
+    pytest.param("recordings", "Recordings", "take-1.wav", id="Recordings to Original"),
+    pytest.param("voices", "Voices", "ma-voix", id="Voices to Cloned Voices"),
+    pytest.param("samples", "Samples", "ma-voix-20261216-105322.wav", id="Samples to Generated"),
+]
+
+
+def oldFolder(oldName: str, *names: str) -> Path:
+    """A default folder under the name it had before it was renamed."""
+    old = appConfig.dataRootDir / oldName
+    old.mkdir(parents=True)
+    for name in names:
+        (old / name).write_bytes(b"RIFF")
+    return old
+
+
+@pytest.mark.parametrize("pinned", [True, False], ids=["pinned", "not pinned"])
+@pytest.mark.parametrize(("kind", "oldName", "item"), renamedFolders)
+def testWhatIsInARenamedDefaultFolderMovesToTheNewName(
+    kind: str, oldName: str, item: str, pinned: bool
+) -> None:
+    """Pinned: the default saved by an earlier start. Not pinned: settings started afresh."""
+    old = oldFolder(oldName, item)
+    if pinned:
+        settingsService.writeValue(f"folders/{kind}", str(old))
+    new = folderService.defaultFolder(kind)
+
+    folderService.followRenamedDefaults()
+    moves = folderService.startupMoves()
+
+    assert folderService.loadFolder(kind) == new
+    assert moves == [FolderMove(kind, old, new)]
+    folderService.moveContents(moves[0])
+    assert (new / item).exists()
+    assert not old.exists()
+
+
+@pytest.mark.parametrize("pinned", [True, False], ids=["pinned", "not pinned"])
+@pytest.mark.parametrize(("kind", "oldName", "item"), renamedFolders)
+def testAnEmptyRenamedDefaultFolderIsTidiedAway(
+    kind: str, oldName: str, item: str, pinned: bool
+) -> None:
+    old = oldFolder(oldName)
+    if pinned:
+        settingsService.writeValue(f"folders/{kind}", str(old))
+
+    folderService.followRenamedDefaults()
+
+    assert not old.exists()
+    assert folderService.startupMoves() == []
+    assert folderService.loadFolder(kind) == folderService.defaultFolder(kind)
+
+
+@pytest.mark.parametrize(("kind", "oldName", "item"), renamedFolders)
+def testAFolderTheUserChoseIsLeftAloneWhateverItIsCalled(
+    tmp_path, kind: str, oldName: str, item: str
+) -> None:
+    oldFolder(oldName, item)
+    chosen = tmp_path / "D" / oldName
+    settingsService.writeValue(f"folders/{kind}", str(chosen))
+
+    folderService.followRenamedDefaults()
+
+    assert folderService.loadFolder(kind) == chosen
+    assert folderService.startupMoves() == []
+    assert (appConfig.dataRootDir / oldName / item).exists()
+
+
 def checkChange(kind: str, chosen: Path) -> folderService.FolderChange:
     folderService.applyFolders({})
     return folderService.planFolderChange(kind, chosen)
@@ -187,7 +263,7 @@ def checkChange(kind: str, chosen: Path) -> folderService.FolderChange:
 def testAFolderAlreadyUsedForSomethingElseIsRefused() -> None:
     change = checkChange("recordings", folderService.defaultFolder("voices"))
 
-    assert "overlaps the folder for voices" in change.problem
+    assert "overlaps the folder for cloned voices" in change.problem
 
 
 @pytest.mark.parametrize("relation", ["inside", "around"])
@@ -201,7 +277,7 @@ def testAFolderInsideOrAroundAnotherKindsIsRefused(relation: str) -> None:
 def testAFolderInsideTheOneInUseIsRefused() -> None:
     change = checkChange("samples", folderService.defaultFolder("samples") / "older")
 
-    assert "is inside the folder for spoken samples now" in change.problem
+    assert "is inside the folder for generated samples now" in change.problem
 
 
 def testChoosingTheFolderAlreadyChosenChangesNothing() -> None:

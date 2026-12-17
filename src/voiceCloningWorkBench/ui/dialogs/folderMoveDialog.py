@@ -20,6 +20,7 @@ from voiceCloningWorkBench.ui.dialogs.errorDialog import showError
 
 def prepareFolders(parent: QWidget | None = None) -> None:
     """Carry out pending moves, then point the app at its folders for this session."""
+    folderService.followRenamedDefaults()
     moves = folderService.startupMoves()
     if moves:
         for result in runFolderMoves(moves, parent):
@@ -27,11 +28,11 @@ def prepareFolders(parent: QWidget | None = None) -> None:
     for kind, folder, reason in folderService.applyFolders():
         showError(
             parent,
-            tr("App Folders"),
+            tr("File Locations"),
             tr(
                 "The folder for {kind}, {folder}, cannot be used: {reason}\n\nThe app uses "
                 "{fallback} until it is available again. To choose another folder, use "
-                "Options > App Folders."
+                "Options > File Locations."
             ).format(
                 kind=folderService.describeKind(kind),
                 folder=folder,
@@ -64,7 +65,7 @@ def reportMove(result: MoveResult, parent: QWidget | None) -> None:
         folderService.keepFolder(move.kind, move.source)
         showError(
             parent,
-            tr("App Folders"),
+            tr("File Locations"),
             tr(
                 "Could not move the {kind} to {target}: {reason}\n\nThey are still in "
                 "{source}, and the app goes on using that folder."
@@ -73,7 +74,7 @@ def reportMove(result: MoveResult, parent: QWidget | None) -> None:
     elif result.leftBehind:
         showError(
             parent,
-            tr("App Folders"),
+            tr("File Locations"),
             tr(
                 "Some {kind} were not moved, because {target} already has something with the "
                 "same name. They are still in {source}:\n\n{names}"

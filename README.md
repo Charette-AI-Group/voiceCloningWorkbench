@@ -5,7 +5,8 @@ A desktop app (PySide6) that clones your voice in four steps, one tab each:
 1. **Record Voice** - record yourself for a set number of seconds or minutes, reading the text on screen.
 2. **Choose Model** - pick an AI voice model and whether it runs on the GPU or the CPU.
 3. **Train Voice** - the model learns your voice from the recordings you tick.
-4. **Test Voice** - type any text and hear it spoken in your cloned voice; save the result as a WAV.
+4. **Test Voice** - type any text and hear it spoken in your cloned voice; compare the samples
+   side by side, describe them, and keep the best in Favorite Samples.
 
 The interface is in English or French: **Options > Language**. It follows the Windows language
 the first time, and the app restarts to switch.
@@ -96,14 +97,15 @@ Or just double-click **`runApp.cmd`** in the project folder (needs the one-time 
 ## Where things are kept
 
 What the app makes, and the AI models it downloads, live in `Documents\Voice Cloning Workbench\`,
-one folder each. **Options > App Folders** moves any of them elsewhere (`ui/foldersMenu.py`,
+one folder each. **Options > File Locations** moves any of them elsewhere (`ui/foldersMenu.py`,
 `services/folderService.py`), and its **Open App Folder** shows that folder in File Explorer:
 
 | Folder | Contents |
 |--------|----------|
-| `Recordings\` | Your takes, as 24 kHz mono WAV files |
-| `Voices\<name>\` | One folder per trained voice: `profile.json`, the joined reference audio, and the model's voice profile |
-| `Samples\` | Everything the Test Voice tab has spoken |
+| `Original Voices\` | The user's takes of their own voice, as 24 kHz mono WAV files: what the cloned voices are trained from |
+| `Cloned Voices\<name>\` | One folder per trained voice: `profile.json`, the joined reference audio, and the model's voice profile |
+| `Generated Samples\` | Everything the Test Voice tab has spoken, each WAV carrying its text, voice and description |
+| `Favorite Samples\` | The samples the user keeps, with Save As on the Test Voice tab |
 | `Models\` | The models' downloads: a Hugging Face hub cache, which the app points `HF_HUB_CACHE` at |
 
 Each choice is saved under `[folders]` in `settings.ini` and applies at the next start. A move the
@@ -163,13 +165,14 @@ two differ in sections, steps or table rows, when the French names a button diff
 | Config | `src/voiceCloningWorkBench/appConfig.py` | Paths, recording format, defaults, install commands |
 | Resources | `src/voiceCloningWorkBench/resources/` | Reading passages and `translations/fr.json` |
 | UI | `src/voiceCloningWorkBench/ui/` | Widgets and dialogs only |
-| UI: workbench | `ui/workbench/` | The four tabs: `recordView`, `modelView`, `trainView`, `speakView`; `levelPanel` is the Record tab's volume, Check Level and meter |
+| UI: workbench | `ui/workbench/` | The four tabs: `recordView`, `modelView`, `trainView`, `speakView`; `levelPanel` is the Record tab's volume, Check Level and meter; `samplesPanel` is the Test Voice tab's list of samples |
 | Services | `src/voiceCloningWorkBench/services/` | Business logic (no Qt widgets); settings, theme, window position, interface language and restart at the top level |
 | Services: recording | `services/recording/` | Microphone capture (recording, or listening only to check the level), the recording volume, playback, WAV helpers, the takes folder; `inputLevel` is the meter's arithmetic |
 | Services: hardware | `services/hardware/` | CPU/GPU detection (PyTorch, then `nvidia-smi`), on a worker thread |
 | Services: engines | `services/engines/` | One adapter per AI model behind `VoiceEngine`; `engineRegistry` lists them; `installService` installs one in a terminal window |
 | Services: cloning | `services/cloning/` | Training and speaking (`voiceCloningService`), the voice library, saved choices, and the job thread |
-| Models | `src/voiceCloningWorkBench/models/` | Plain dataclasses: recordings, engine info, hardware, voice profiles |
+| Services: samples | `services/samples/` | The spoken samples: `sampleFile` keeps each one's text, voice and description inside its WAV (a `vcwb` JSON chunk for the app, standard INFO tags for File Explorer); `sampleLibraryService` lists, describes and deletes them |
+| Models | `src/voiceCloningWorkBench/models/` | Plain dataclasses: recordings, engine info, hardware, voice profiles, spoken samples |
 
 Training and speaking run on one long-lived `QThread` (`voiceJobWorker.py`) that keeps the loaded
 model between jobs, so the window never freezes and a model loads once. To add a model, write a

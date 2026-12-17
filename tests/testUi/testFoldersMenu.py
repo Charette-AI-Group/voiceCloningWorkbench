@@ -1,4 +1,4 @@
-"""Tests for Options > App Folders, and moving folders at startup."""
+"""Tests for Options > File Locations, and moving folders at startup."""
 
 from __future__ import annotations
 
@@ -36,11 +36,12 @@ def testTheFoldersMenuSitsAboveLanguageAndOffersEachFolder(qtbot) -> None:
     options = [a.text() for a in mainWindow.optionsMenu.actions() if not a.isSeparator()]
     folders = [a.text() or "---" for a in mainWindow.foldersMenu.actions()]
 
-    assert options == ["App &Folders", "&Language", "E&xit"]
+    assert options == ["&File Locations", "&Language", "E&xit"]
     assert folders == [
-        "&Recordings...",
-        "&Voices...",
-        "Spoken &Samples...",
+        "O&riginal Voices...",
+        "&Cloned Voices...",
+        "&Generated Samples...",
+        "&Favorite Samples...",
         "&Models...",
         "---",
         "&Open App Folder",
@@ -152,7 +153,7 @@ def testAnOverlappingFolderIsRefusedOnTheStatusBar(qtbot, monkeypatch) -> None:
 
     mainWindow.foldersMenu.folderActions["samples"].trigger()
 
-    assert "overlaps the folder for voices" in mainWindow.statusBar().currentMessage()
+    assert "overlaps the folder for cloned voices" in mainWindow.statusBar().currentMessage()
     assert folderService.loadFolder("samples") == folderService.defaultFolder("samples")
 
 
@@ -183,7 +184,7 @@ def testTheQuestionOffersToMoveWhatIsThere(qtbot, tmp_path) -> None:
     QTimer.singleShot(0, answer)
 
     assert mainWindow.foldersMenu.confirmChange(change) == (later, True)
-    assert seen[0] == f"Keep spoken samples in this folder from now on?\n\n{tmp_path / 'New'}"
+    assert seen[0] == f"Keep generated samples in this folder from now on?\n\n{tmp_path / 'New'}"
     assert seen[1] == "Move the 2 items in the folder used now there too"
     assert sorted(seen[2:]) == ["Cancel", "Later", "Restart Now"]
 
@@ -198,6 +199,18 @@ def testAtStartupTheChosenMoveHappensBeforeTheFoldersAreUsed(qtbot, tmp_path) ->
 
     assert (tmp_path / "Takes" / "take.wav").exists()
     assert appConfig.recordingsDir == tmp_path / "Takes"
+
+
+def testAtStartupTheOldVoicesFolderBecomesClonedVoices(qtbot) -> None:
+    old = appConfig.dataRootDir / "Voices"
+    (old / "ma-voix").mkdir(parents=True)
+    folderService.settingsService.writeValue("folders/voices", str(old))
+
+    folderMoveDialog.prepareFolders()
+
+    assert appConfig.voicesDir == appConfig.dataRootDir / "Cloned Voices"
+    assert (appConfig.voicesDir / "ma-voix").is_dir()
+    assert not old.exists()
 
 
 def testAtStartupAMoveThatFailsKeepsTheOldFolder(qtbot, monkeypatch, tmp_path) -> None:

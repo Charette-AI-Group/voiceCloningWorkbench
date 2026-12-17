@@ -69,7 +69,7 @@ def testMenuBarStructure(qtbot) -> None:
     assert menuTitles == ["&Options", "&Help"]
 
     optionsItems = [a.text() for a in mainWindow.optionsMenu.actions() if not a.isSeparator()]
-    assert optionsItems == ["App &Folders", "&Language", "E&xit"]
+    assert optionsItems == ["&File Locations", "&Language", "E&xit"]
     assert any(a.isSeparator() for a in mainWindow.optionsMenu.actions())
 
     helpItems = [a.text() for a in mainWindow.helpMenu.actions() if not a.isSeparator()]
@@ -165,7 +165,10 @@ def testARunningJobCanCallOffTheRestart(qtbot, monkeypatch) -> None:
     assert mainWindow.isVisible()
     # Still chosen: it applies the next time the app starts.
     assert translationService.loadLanguage() == "fr"
-    monkeypatch.undo()  # so the window can close when the test ends
+    # The job is over, so the window can close when the test ends. Not
+    # monkeypatch.undo(): that also undoes the isolation in conftest, and the
+    # closing window then saves its position to the real settings file.
+    monkeypatch.setattr(mainWindow.jobController, "isBusy", lambda: False)
 
 
 def launchesRecorded(monkeypatch, failure: OSError | None = None) -> list:
@@ -208,7 +211,10 @@ def testARunningJobCanCallOffTheInstall(qtbot, monkeypatch) -> None:
     assert mainWindow.isVisible()
     assert mainWindow.pendingInstall is None
     assert "not installed" in mainWindow.statusBar().currentMessage()
-    monkeypatch.undo()  # so the window can close when the test ends
+    # The job is over, so the window can close when the test ends. Not
+    # monkeypatch.undo(): that also undoes the isolation in conftest, and the
+    # closing window then saves its position to the real settings file.
+    monkeypatch.setattr(mainWindow.jobController, "isBusy", lambda: False)
 
 
 def testATerminalThatWillNotOpenKeepsTheAppOpenAndSaysWhy(qtbot, monkeypatch) -> None:
@@ -460,4 +466,7 @@ def testACancelledQuitDoesNotSaveThePosition(qtbot, monkeypatch) -> None:
 
     assert mainWindow.isVisible()
     assert windowStateService.loadWindowGeometry() is None
-    monkeypatch.undo()  # so the window can close when the test ends
+    # The job is over, so the window can close when the test ends. Not
+    # monkeypatch.undo(): that also undoes the isolation in conftest, and the
+    # closing window then saves its position to the real settings file.
+    monkeypatch.setattr(mainWindow.jobController, "isBusy", lambda: False)

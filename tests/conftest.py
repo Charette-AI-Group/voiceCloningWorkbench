@@ -24,6 +24,14 @@ from voiceCloningWorkBench.services.engines.voiceEngine import VoiceEngine
 from voiceCloningWorkBench.services.hardware import hardwareService
 from voiceCloningWorkBench.services.recording.wavFile import readRecording, writeWav
 
+# As the app ships them, read before any fixture points them at a test folder.
+# Tests that check them use these, never monkeypatch.undo(): undoing puts the
+# real settings file and Documents folder back under whatever runs next.
+shippedPaths = {
+    name: getattr(appConfig, name)
+    for name in ("appDataDir", "settingsFile", "documentsDir", "dataRootDir", "modelsDir")
+}
+
 
 @pytest.fixture(scope="session")
 def qapp() -> QApplication:
@@ -57,9 +65,10 @@ def isolatedWorkspace(tmp_path, monkeypatch) -> Path:
     """Keep tests out of the real Documents folder, the old workspace and the models."""
     workspace = tmp_path / "workspace"
     monkeypatch.setattr(appConfig, "dataRootDir", workspace)
-    monkeypatch.setattr(appConfig, "recordingsDir", workspace / "Recordings")
-    monkeypatch.setattr(appConfig, "voicesDir", workspace / "Voices")
-    monkeypatch.setattr(appConfig, "samplesDir", workspace / "Samples")
+    monkeypatch.setattr(appConfig, "recordingsDir", workspace / "Original Voices")
+    monkeypatch.setattr(appConfig, "voicesDir", workspace / "Cloned Voices")
+    monkeypatch.setattr(appConfig, "samplesDir", workspace / "Generated Samples")
+    monkeypatch.setattr(appConfig, "favoritesDir", workspace / "Favorite Samples")
     monkeypatch.setattr(appConfig, "modelsDir", workspace / "Models")
     monkeypatch.setattr(appConfig, "legacyWorkspaceDir", tmp_path / "legacyWorkspace")
     return workspace

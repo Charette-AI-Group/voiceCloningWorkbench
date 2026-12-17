@@ -100,6 +100,20 @@ class RecordView(ReportingView):
         column.addWidget(self.buildTransportGroup())
         scriptGroup = QGroupBox(tr("Read This Aloud"))
         scriptLayout = QVBoxLayout(scriptGroup)
+        # How to read, apart from what to read: an instruction read aloud
+        # would end up in the take, and in the cloned voice.
+        self.readingHintLabel = QLabel(
+            tr(
+                "Read at your normal pace, in your normal voice, as if talking to a friend "
+                "across the table. Pauses are fine; you do not have to finish."
+            )
+        )
+        self.readingHintLabel.setObjectName("readingHintLabel")
+        self.readingHintLabel.setWordWrap(True)
+        hintFont = self.readingHintLabel.font()
+        hintFont.setItalic(True)
+        self.readingHintLabel.setFont(hintFont)
+        scriptLayout.addWidget(self.readingHintLabel)
         self.scriptView = QPlainTextEdit(loadReadingScript())
         self.scriptView.setObjectName("scriptView")
         self.scriptView.setReadOnly(True)

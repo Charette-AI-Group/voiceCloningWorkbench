@@ -42,23 +42,24 @@ dossier par sorte de fichier :
 
 | Dossier | Contenu |
 |---------|---------|
-| `Recordings` | Vos prises, en fichiers WAV |
-| `Voices` | Un dossier par voix entraînée |
-| `Samples` | Tout ce que l'application a dit |
+| `Original Voices` | Vos prises : les enregistrements de votre propre voix, qui servent à cloner les voix |
+| `Cloned Voices` | Un dossier par voix que vous avez entraînée |
+| `Generated Samples` | Tout ce que l'application a dit, conservé d'office |
+| `Favorite Samples` | Les échantillons que vous gardez, avec **Enregistrer sous...** dans l'onglet Tester la voix |
 | `Models` | Les modèles d'IA que l'application a téléchargés (1,4 à 3 Go chacun) |
 
 Pour l'ouvrir dans l'Explorateur de fichiers, choisissez **Ouvrir le dossier de l'application** en
-bas de **Options > Dossiers de l'application**.
+bas de **Options > Emplacements des fichiers**.
 
 Pour garder l'un d'eux ailleurs, par exemple sur un disque plus grand, choisissez
-**Options > Dossiers de l'application**, puis **Enregistrements...**, **Voix...**,
-**Échantillons parlés...** ou **Modèles...**, et choisissez un dossier. Survoler chacun affiche le
-dossier qu'il utilise maintenant. L'application propose de déplacer ce qui se trouve déjà dans
-l'ancien dossier (case cochée, sauf si vous la décochez), puis redémarre pour changer de dossier :
-choisissez **Redémarrer maintenant**, ou **Plus tard** pour changer au prochain démarrage. Le
-déplacement a lieu au démarrage, avant l'ouverture de la fenêtre. Chaque sorte de fichier a besoin
-de son propre dossier : un dossier déjà utilisé pour une autre sorte, ou situé dans l'un d'eux, est
-refusé, et la barre d'état explique pourquoi.
+**Options > Emplacements des fichiers**, puis **Voix originales...**, **Voix clonées...**,
+**Échantillons générés...**, **Échantillons favoris...** ou **Modèles...**, et choisissez un
+dossier. Survoler chacun affiche le dossier qu'il utilise maintenant. L'application propose de
+déplacer ce qui se trouve déjà dans l'ancien dossier (case cochée, sauf si vous la décochez), puis
+redémarre pour changer de dossier : choisissez **Redémarrer maintenant**, ou **Plus tard** pour
+changer au prochain démarrage. Le déplacement a lieu au démarrage, avant l'ouverture de la fenêtre.
+Chaque sorte de fichier a besoin de son propre dossier : un dossier déjà utilisé pour une autre
+sorte, ou situé dans l'un d'eux, est refusé, et la barre d'état explique pourquoi.
 
 Vos réglages et le journal de l'application restent dans `%APPDATA%\Voice Cloning Workbench`.
 Collez ce chemin dans la barre d'adresse de l'Explorateur de fichiers pour l'ouvrir.

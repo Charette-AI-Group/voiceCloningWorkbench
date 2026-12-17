@@ -107,8 +107,8 @@ class MainWindow(QMainWindow):
 
         self.recordView = RecordView(recordingService, self.recorder, self.player)
         self.modelView = ModelView(engineRegistry.allEngines())
-        self.trainView = TrainView(recordingService, self.jobController)
         voiceLibrary = VoiceLibrary(appConfig.voicesDir)
+        self.trainView = TrainView(recordingService, self.jobController, voiceLibrary)
         self.speakView = SpeakView(voiceLibrary, self.jobController, self.player)
 
         self.tabs = FullWidthTabWidget()

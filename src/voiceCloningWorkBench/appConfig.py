@@ -64,15 +64,19 @@ defaultWindowHeight = 760
 # What the workbench makes, and the AI models it downloads, live in a folder
 # of its own under Documents, where the user can see them. These are the
 # defaults; folderService replaces them at startup with the folders chosen
-# under Options > App Folders. Settings and logs stay in appDataDir.
+# under Options > File Locations. Settings and logs stay in appDataDir.
 documentsDir = Path(
     QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
     or Path.home() / "Documents"
 )
 dataRootDir = documentsDir / appName
-recordingsDir = dataRootDir / "Recordings"
-voicesDir = dataRootDir / "Voices"
-samplesDir = dataRootDir / "Samples"
+# The takes of the user's own voice, which the cloned voices are trained from.
+recordingsDir = dataRootDir / "Original Voices"
+voicesDir = dataRootDir / "Cloned Voices"
+# Every sample the Test Voice tab speaks goes here by itself.
+samplesDir = dataRootDir / "Generated Samples"
+# The user's own, for samples worth keeping; Save As on the Test Voice tab starts here.
+favoritesDir = dataRootDir / "Favorite Samples"
 # Where the model libraries download to: Hugging Face's hub cache, by HF_HUB_CACHE.
 modelsDir = dataRootDir / "Models"
 # Where recordings, voices and samples were kept before they moved to Documents.

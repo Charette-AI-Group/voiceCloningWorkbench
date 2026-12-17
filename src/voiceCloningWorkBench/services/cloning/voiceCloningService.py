@@ -25,6 +25,7 @@ from voiceCloningWorkBench.services.engines import engineRegistry
 from voiceCloningWorkBench.services.engines.voiceEngine import VoiceEngine
 from voiceCloningWorkBench.services.recording.recordingService import formatDuration
 from voiceCloningWorkBench.services.recording.wavFile import joinTakes
+from voiceCloningWorkBench.services.samples.sampleLibraryService import labelSample
 from voiceCloningWorkBench.services.translationService import formatDecimal, tr
 
 logger = logging.getLogger(__name__)
@@ -191,6 +192,7 @@ class VoiceCloningService:
         engine.synthesize(request.profile, text, request.language, request.outputPath, context)
         if not request.outputPath.exists():
             raise RuntimeError(tr("The model finished without writing any audio."))
+        labelSample(request)
         context.report(tr("Spoken into {name}.").format(name=request.outputPath.name), 100)
         return request.outputPath
 

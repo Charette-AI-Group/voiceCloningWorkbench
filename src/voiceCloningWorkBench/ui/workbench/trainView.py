@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMessageBox,
     QPlainTextEdit,
     QProgressBar,
     QPushButton,
@@ -31,6 +32,11 @@ from voiceCloningWorkBench.services.cloning.voiceCloningService import (
 from voiceCloningWorkBench.services.cloning.voiceJobWorker import (
     VoiceJobController,
     trainingJob,
+)
+from voiceCloningWorkBench.services.cloning.voiceLibraryService import (
+    VoiceLibrary,
+    nameKey,
+    uniqueVoiceName,
 )
 from voiceCloningWorkBench.services.engines.voiceEngine import VoiceEngine
 from voiceCloningWorkBench.services.recording.recordingService import (
@@ -58,11 +64,14 @@ class TrainView(ReportingView):
         self,
         recordingService: RecordingService,
         controller: VoiceJobController,
+        library: VoiceLibrary,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self.recordingService = recordingService
         self.controller = controller
+        # Only to see which names are taken; training itself writes the voice.
+        self.library = library
         self.engine: VoiceEngine | None = None
         self.deviceId = "cpu"
         self.deviceLabel = tr("CPU")
@@ -298,6 +307,9 @@ class TrainView(ReportingView):
         if notReady:
             self.reportError(tr("Model Not Ready"), notReady)
             return
+        request = self.withNameOfItsOwn(request)
+        if request is None:
+            return
         self.logView.clear()
         self.appendLog(
             tr(
@@ -315,6 +327,45 @@ class TrainView(ReportingView):
             self.reportStatus(tr("Another job is running; wait for it to finish."))
             return
         self.reportStatus(tr("Training..."))
+
+    def withNameOfItsOwn(self, request: TrainingRequest) -> TrainingRequest | None:
+        """Voices sharing a name cannot be told apart, so offer the next free one.
+
+        None if the person would rather choose a name themselves.
+        """
+        name = request.voiceName.strip()
+        free = uniqueVoiceName(name, self.library.voiceNames())
+        if nameKey(free) == nameKey(name):
+            return request
+        if not self.acceptsNewName(name, free):
+            self.voiceNameEdit.setFocus()
+            self.voiceNameEdit.selectAll()
+            self.reportStatus(tr("Choose a name of its own for the new voice."))
+            return None
+        self.voiceNameEdit.setText(free)
+        return self.buildRequest()
+
+    def acceptsNewName(self, name: str, free: str) -> bool:
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle(tr("Voice Name"))
+        box.setText(
+            tr('You already have a voice called "{name}". Train this one as "{newName}"?').format(
+                name=name, newName=free
+            )
+        )
+        box.setInformativeText(
+            tr(
+                "Each voice needs a name of its own, so you can tell them apart on the Test "
+                "Voice tab. To choose another name, press Cancel and change Voice Name."
+            )
+        )
+        useButton = box.addButton(tr("Use the New Name"), QMessageBox.ButtonRole.AcceptRole)
+        cancelButton = box.addButton(tr("Cancel"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(useButton)
+        box.setEscapeButton(cancelButton)
+        box.exec()
+        return box.clickedButton() is useButton
 
     def onCancelClicked(self) -> None:
         self.controller.cancel()

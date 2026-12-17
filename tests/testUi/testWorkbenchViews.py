@@ -9,19 +9,24 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 
 from voiceCloningWorkBench import appConfig
 from voiceCloningWorkBench.models.recording import AudioInputInfo, DurationUnit
-from voiceCloningWorkBench.models.voiceProfile import TrainingRequest
+from voiceCloningWorkBench.models.voiceProfile import TrainingRequest, VoiceProfile
+from voiceCloningWorkBench.services import translationService
 from voiceCloningWorkBench.services.cloning import workbenchSettings
 from voiceCloningWorkBench.services.cloning.jobContext import JobContext
 from voiceCloningWorkBench.services.cloning.voiceCloningService import VoiceCloningService
 from voiceCloningWorkBench.services.cloning.voiceJobWorker import VoiceJobController
-from voiceCloningWorkBench.services.cloning.voiceLibraryService import VoiceLibrary
+from voiceCloningWorkBench.services.cloning.voiceLibraryService import (
+    VoiceLibrary,
+    renameProblem,
+)
 from voiceCloningWorkBench.services.engines import engineRegistry
 from voiceCloningWorkBench.services.engines.voiceEngine import VoiceEngine
 from voiceCloningWorkBench.services.recording.audioRecorder import AudioRecorder
 from voiceCloningWorkBench.services.recording.recordingService import RecordingService
+from voiceCloningWorkBench.ui.dialogs.renameVoiceDialog import RenameVoiceDialog
 from voiceCloningWorkBench.ui.workbench.modelView import ModelView
 from voiceCloningWorkBench.ui.workbench.recordView import RecordView
-from voiceCloningWorkBench.ui.workbench.speakView import SpeakView
+from voiceCloningWorkBench.ui.workbench.speakView import SpeakView, describeVoice
 from voiceCloningWorkBench.ui.workbench.trainView import TrainView
 
 testMicrophone = AudioInputInfo(b"mic-1", "Test Microphone", True)
@@ -71,8 +76,19 @@ def testRecordViewOffersTheMicrophoneAndALength(qtbot, microphones) -> None:
     assert view.durationSeconds() == appConfig.defaultRecordAmount
     assert view.recordButton.isEnabled()
     assert not view.stopButton.isEnabled()
-    assert "Read" in view.scriptView.toPlainText()
+    assert "lighthouse keeper" in view.scriptView.toPlainText()
     assert "No recordings yet" in view.totalLabel.text()
+
+
+def testTheReadingInstructionSitsAboveThePassageNotInIt(qtbot, microphones) -> None:
+    """Read aloud, an instruction ends up in the take and so in the cloned voice."""
+    view = makeRecordView(qtbot)
+
+    assert view.readingHintLabel.text().startswith("Read at your normal pace")
+    assert view.readingHintLabel.font().italic()
+    assert view.scriptView.toPlainText().startswith("The old lighthouse keeper")
+    assert "normal pace" not in view.scriptView.toPlainText()
+    assert view.scriptView.isReadOnly()
 
 
 def testSwitchingToMinutesConvertsAndIsRemembered(qtbot, microphones) -> None:
@@ -394,7 +410,9 @@ def testTheGpuIsChosenOnceDetectedAndTheCpuCanBeChosenInstead(qtbot) -> None:
 
 
 def makeTrainView(qtbot, jobController, fakeEngine) -> TrainView:
-    view = TrainView(RecordingService(appConfig.recordingsDir), jobController)
+    view = TrainView(
+        RecordingService(appConfig.recordingsDir), jobController, VoiceLibrary(appConfig.voicesDir)
+    )
     qtbot.addWidget(view)
     view.setModelSelection(fakeEngine, "cpu", "CPU - Test CPU")
     return view
@@ -439,13 +457,164 @@ def testTrainingProducesAVoice(qtbot, jobController, fakeEngine, makeTake) -> No
     assert not view.cancelButton.isEnabled()
 
 
+def testTrainingUnderATakenNameOffersTheNextFreeOne(
+    qtbot, jobController, fakeEngine, makeTake, monkeypatch
+) -> None:
+    """Regression: three voices called "Ma voix" could not be told apart on the Test tab."""
+    trainedVoice(fakeEngine, makeTake)  # "Francois"
+    view = makeTrainView(qtbot, jobController, fakeEngine)
+    view.voiceNameEdit.setText("francois")
+    offered: list[tuple[str, str]] = []
+
+    def accept(name: str, free: str) -> bool:
+        offered.append((name, free))
+        return True
+
+    monkeypatch.setattr(view, "acceptsNewName", accept)
+
+    with qtbot.waitSignal(view.voiceTrained, timeout=10000) as trained:
+        view.trainButton.click()
+
+    assert offered == [("francois", "francois 2")]
+    assert trained.args[0].name == "francois 2"
+    assert view.voiceNameEdit.text() == "francois 2"
+
+
+def testDecliningTheNewNameTrainsNothing(
+    qtbot, jobController, fakeEngine, makeTake, monkeypatch
+) -> None:
+    trainedVoice(fakeEngine, makeTake)
+    view = makeTrainView(qtbot, jobController, fakeEngine)
+    view.voiceNameEdit.setText("Francois")
+    monkeypatch.setattr(view, "acceptsNewName", lambda name, free: False)
+    statuses: list[str] = []
+    view.statusMessage.connect(statuses.append)
+
+    view.trainButton.click()
+
+    assert not jobController.isBusy()
+    assert view.voiceNameEdit.text() == "Francois"
+    assert statuses == ["Choose a name of its own for the new voice."]
+
+
+def testTheNameQuestionSaysWhatItWillDo(qtbot, jobController, fakeEngine) -> None:
+    view = makeTrainView(qtbot, jobController, fakeEngine)
+    seen: list[str] = []
+
+    def readAndCancel() -> None:
+        box = QApplication.activeModalWidget()
+        seen.extend([box.text(), *(button.text() for button in box.buttons())])
+        next(b for b in box.buttons() if b.text() == "Cancel").click()
+
+    QTimer.singleShot(0, readAndCancel)
+
+    assert not view.acceptsNewName("Ma voix", "Ma voix 2")
+    assert seen[0] == 'You already have a voice called "Ma voix". Train this one as "Ma voix 2"?'
+    assert sorted(seen[1:]) == ["Cancel", "Use the New Name"]
+
+
 # Test --------------------------------------------------------------------
 
 
-def trainedVoice(fakeEngine, makeTake):
+def trainedVoice(fakeEngine, makeTake, language: str = "en"):
     service = VoiceCloningService(VoiceLibrary(appConfig.voicesDir), lambda _id: fakeEngine)
-    request = TrainingRequest("Francois", "fake", "cpu", "en", (makeTake("take-1", 2.0),))
+    request = TrainingRequest("Francois", "fake", "cpu", language, (makeTake("take-1", 2.0),))
     return service.train(request, JobContext())
+
+
+def testEachVoiceInTheListSaysItsModelLanguageAndWhenItWasTrained(tmp_path) -> None:
+    profile = VoiceProfile(
+        name="Ma voix",
+        engineId="xtts-v2",
+        folder=tmp_path / "ma-voix",
+        language="fr",
+        device="cuda",
+        createdAt="2026-12-16T09:42:08",
+        referenceSeconds=60.0,
+    )
+
+    assert describeVoice(profile) == "Ma voix  (Coqui XTTS-v2, French, 2026-12-16 09:42)"
+    translationService.setLanguage("fr")
+    assert describeVoice(profile) == "Ma voix  (Coqui XTTS-v2, Français, 2026-12-16 09:42)"
+
+
+def makeSpeakView(qtbot, jobController) -> SpeakView:
+    view = SpeakView(VoiceLibrary(appConfig.voicesDir), jobController, StubPlayer())
+    qtbot.addWidget(view)
+    return view
+
+
+def testRenamingAVoiceKeepsItSelectedUnderItsNewName(
+    qtbot, jobController, fakeEngine, makeTake, monkeypatch
+) -> None:
+    trainedVoice(fakeEngine, makeTake, "en")
+    view = makeSpeakView(qtbot, jobController)
+    asked: list[str] = []
+
+    def answer(currentName, problemFor):
+        asked.append(currentName)
+        return "Voix anglaise"
+
+    monkeypatch.setattr(view, "askNewName", answer)
+    statuses: list[str] = []
+    view.statusMessage.connect(statuses.append)
+
+    view.renameVoiceButton.click()
+
+    assert asked == ["Francois"]
+    assert view.selectedVoice().name == "Voix anglaise"
+    assert view.selectedVoice().folder.name == "voix-anglaise"
+    assert view.voiceCombo.currentText().startswith("Voix anglaise  (")
+    assert statuses == ['Renamed the voice "Francois" to "Voix anglaise".']
+
+
+def testCancellingTheRenameChangesNothing(
+    qtbot, jobController, fakeEngine, makeTake, monkeypatch
+) -> None:
+    profile = trainedVoice(fakeEngine, makeTake)
+    view = makeSpeakView(qtbot, jobController)
+    monkeypatch.setattr(view, "askNewName", lambda currentName, problemFor: None)
+
+    view.renameVoiceButton.click()
+
+    assert view.selectedVoice() == profile
+
+
+def testTheRenameDialogSaysWhyANameWillNotDo(qtbot) -> None:
+    dialog = RenameVoiceDialog("Ma voix", lambda name: renameProblem(name, ["Ma voix 2"]))
+    qtbot.addWidget(dialog)
+
+    assert not dialog.renameButton.isEnabled()  # nothing has changed yet
+    dialog.nameEdit.setText("ma voix 2")
+    assert dialog.problemLabel.text() == 'Another voice is already called "ma voix 2".'
+    assert not dialog.renameButton.isEnabled()
+    dialog.nameEdit.setText(" Voix  anglaise ")
+    assert dialog.problemLabel.text() == ""
+    assert dialog.renameButton.isEnabled()
+    assert dialog.newName() == "Voix anglaise"
+
+
+def testRenamingWaitsWhileAJobRuns(qtbot, jobController, fakeEngine, makeTake, monkeypatch):
+    trainedVoice(fakeEngine, makeTake)
+    view = makeSpeakView(qtbot, jobController)
+    assert view.renameVoiceButton.isEnabled()
+
+    monkeypatch.setattr(jobController, "isBusy", lambda: True)
+    view.updateButtons()
+
+    assert not view.renameVoiceButton.isEnabled()
+
+
+def testVoicesSharingANameCanBeToldApart(qtbot, jobController, fakeEngine, makeTake) -> None:
+    for language in ("fr", "en"):
+        trainedVoice(fakeEngine, makeTake, language)
+    view = SpeakView(VoiceLibrary(appConfig.voicesDir), jobController, StubPlayer())
+    qtbot.addWidget(view)
+
+    entries = [view.voiceCombo.itemText(index) for index in range(view.voiceCombo.count())]
+
+    assert len(entries) == 2
+    assert len(set(entries)) == 2
 
 
 def testWithNoVoicesTheTestTabSaysWhatToDoFirst(qtbot, jobController) -> None:
@@ -469,10 +638,28 @@ def testSpeakingPlaysTheSampleInTheClonedVoice(qtbot, jobController, fakeEngine,
         view.speakButton.click()
 
     assert fakeEngine.spoken == [("Bonjour tout le monde.", "en")]
-    assert player.played == [view.lastSample]
-    assert view.lastSample.parent == appConfig.samplesDir
-    assert view.playButton.isEnabled()
-    assert view.saveButton.isEnabled()
+    sample = view.samplesPanel.selectedSample()  # the new sample, first in the list
+    assert player.played == [sample.path]
+    assert sample.path.parent == appConfig.samplesDir
+    assert sample.details.text == "Bonjour tout le monde."
+    assert view.samplesPanel.playButton.isEnabled()
+    assert view.samplesPanel.saveButton.isEnabled()
+
+
+def testUseThisTextPutsASamplesTextBackToSpeakAgain(
+    qtbot, jobController, fakeEngine, makeTake
+) -> None:
+    trainedVoice(fakeEngine, makeTake)
+    view = SpeakView(VoiceLibrary(appConfig.voicesDir), jobController, StubPlayer())
+    qtbot.addWidget(view)
+    view.textEdit.setPlainText("Bonjour tout le monde.")
+    with qtbot.waitSignal(jobController.synthesisFinished, timeout=10000):
+        view.speakButton.click()
+    view.textEdit.setPlainText("Something else")
+
+    view.samplesPanel.useTextButton.click()
+
+    assert view.textEdit.toPlainText() == "Bonjour tout le monde."
 
 
 def testANewlyTrainedVoiceIsSelected(qtbot, jobController, fakeEngine, makeTake) -> None:

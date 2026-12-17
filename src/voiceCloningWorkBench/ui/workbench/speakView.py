@@ -1,14 +1,14 @@
-"""Step 4: type some text and hear it in the cloned voice."""
+"""Step 4: type some text and hear it in the cloned voice; compare the samples."""
 
 from __future__ import annotations
 
-import shutil
+from collections.abc import Callable
 from pathlib import Path
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QComboBox,
-    QFileDialog,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
@@ -17,14 +17,13 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QProgressBar,
     QPushButton,
+    QSplitter,
     QVBoxLayout,
     QWidget,
 )
 
 from voiceCloningWorkBench import appConfig
-from voiceCloningWorkBench.models.engineInfo import EngineInfo
 from voiceCloningWorkBench.models.voiceProfile import SynthesisRequest, VoiceProfile
-from voiceCloningWorkBench.services.backgroundTask import runInBackground
 from voiceCloningWorkBench.services.cloning import workbenchSettings
 from voiceCloningWorkBench.services.cloning.voiceJobWorker import (
     VoiceJobController,
@@ -33,12 +32,15 @@ from voiceCloningWorkBench.services.cloning.voiceJobWorker import (
 from voiceCloningWorkBench.services.cloning.voiceLibraryService import (
     VoiceLibrary,
     newSamplePath,
+    renameProblem,
 )
 from voiceCloningWorkBench.services.engines import engineRegistry
 from voiceCloningWorkBench.services.recording.audioPlayer import AudioPlayer
 from voiceCloningWorkBench.services.recording.recordingService import formatDuration
 from voiceCloningWorkBench.services.translationService import tr, trNoop
+from voiceCloningWorkBench.ui.dialogs.renameVoiceDialog import askNewName
 from voiceCloningWorkBench.ui.widgets.reportingView import ReportingView
+from voiceCloningWorkBench.ui.workbench.samplesPanel import SamplesPanel
 
 sampleText = trNoop(
     "Hello! This is my cloned voice. I wonder whether anyone will notice the "
@@ -49,11 +51,18 @@ sampleText = trNoop(
 speakShortcut = QKeySequence("Ctrl+Return")
 
 
-def engineInfoFor(engineId: str) -> EngineInfo | None:
-    try:
-        return engineRegistry.engineById(engineId).info
-    except KeyError:
-        return None
+engineInfoFor = engineRegistry.infoFor
+
+
+def describeVoice(profile: VoiceProfile) -> str:
+    """The voice list's entry: enough to tell apart voices trained under one name."""
+    info = engineInfoFor(profile.engineId)
+    engineName = info.displayName if info else profile.engineId
+    language = tr(info.languageName(profile.language)) if info else profile.language
+    date, _separator, time = profile.createdAt.partition("T")
+    trained = f"{date} {time[:5]}".strip()
+    details = ", ".join(part for part in (engineName, language, trained) if part)
+    return f"{profile.name}  ({details})"
 
 
 class SpeakView(ReportingView):
@@ -69,12 +78,18 @@ class SpeakView(ReportingView):
         self.controller = controller
         self.player = player
         self.deviceId = "cpu"
-        self.lastSample: Path | None = None
         self.currentJobIsOurs = False
 
         layout = QVBoxLayout(self)
         layout.addWidget(self.buildVoiceGroup())
-        layout.addWidget(self.buildTextGroup(), 1)
+        self.samplesPanel = SamplesPanel(player)
+        splitter = QSplitter(Qt.Orientation.Vertical)
+        splitter.setChildrenCollapsible(False)
+        splitter.addWidget(self.buildTextGroup())
+        splitter.addWidget(self.samplesPanel)
+        splitter.setStretchFactor(0, 2)
+        splitter.setStretchFactor(1, 3)
+        layout.addWidget(splitter, 1)
         self.connectSignals()
         self.refreshVoices()
 
@@ -88,9 +103,12 @@ class SpeakView(ReportingView):
         self.voiceCombo.setObjectName("voiceCombo")
         row.addWidget(self.voiceCombo, 1)
         self.refreshVoicesButton = QPushButton(tr("Refresh"))
+        self.renameVoiceButton = QPushButton(tr("Rename Voice..."))
+        self.renameVoiceButton.setObjectName("renameVoiceButton")
         self.deleteVoiceButton = QPushButton(tr("Delete Voice"))
         self.deleteVoiceButton.setObjectName("deleteVoiceButton")
         row.addWidget(self.refreshVoicesButton)
+        row.addWidget(self.renameVoiceButton)
         row.addWidget(self.deleteVoiceButton)
         layout.addLayout(row)
         self.voiceDetails = QLabel()
@@ -121,43 +139,27 @@ class SpeakView(ReportingView):
         )
         self.cancelButton = QPushButton(tr("Cancel"))
         self.cancelButton.setObjectName("cancelSpeakButton")
-        self.playButton = QPushButton(tr("Play Again"))
-        self.playButton.setObjectName("playAgainButton")
-        self.stopButton = QPushButton(tr("Stop"))
-        self.saveButton = QPushButton(tr("Save As..."))
-        self.saveButton.setObjectName("saveSampleButton")
-        for button in (
-            self.speakButton,
-            self.cancelButton,
-            self.playButton,
-            self.stopButton,
-            self.saveButton,
-        ):
-            buttonRow.addWidget(button)
-        buttonRow.addStretch()
-        layout.addLayout(buttonRow)
-
+        buttonRow.addWidget(self.speakButton)
+        buttonRow.addWidget(self.cancelButton)
         self.progressBar = QProgressBar()
         self.progressBar.setObjectName("speakProgressBar")
         self.progressBar.setRange(0, 100)
         self.progressBar.setValue(0)
-        layout.addWidget(self.progressBar)
-        self.outputLabel = QLabel()
-        self.outputLabel.setObjectName("outputLabel")
-        self.outputLabel.setWordWrap(True)
-        layout.addWidget(self.outputLabel)
+        buttonRow.addWidget(self.progressBar, 1)
+        layout.addLayout(buttonRow)
         return group
 
     def connectSignals(self) -> None:
         self.voiceCombo.currentIndexChanged.connect(self.onVoiceChanged)
         self.refreshVoicesButton.clicked.connect(lambda: self.refreshVoices())
+        self.renameVoiceButton.clicked.connect(self.onRenameVoiceClicked)
         self.deleteVoiceButton.clicked.connect(self.onDeleteVoiceClicked)
         self.speakButton.clicked.connect(self.onSpeakClicked)
         QShortcut(speakShortcut, self.textEdit, self.onSpeakClicked)
         self.cancelButton.clicked.connect(self.controller.cancel)
-        self.playButton.clicked.connect(self.onPlayClicked)
-        self.stopButton.clicked.connect(self.player.stop)
-        self.saveButton.clicked.connect(self.onSaveClicked)
+        self.samplesPanel.statusMessage.connect(self.statusMessage)
+        self.samplesPanel.errorMessage.connect(self.errorMessage)
+        self.samplesPanel.textChosen.connect(self.onTextChosen)
         self.textEdit.textChanged.connect(self.updateButtons)
         self.controller.progressed.connect(self.onProgressed)
         self.controller.synthesisFinished.connect(self.onSynthesisFinished)
@@ -175,9 +177,7 @@ class SpeakView(ReportingView):
         self.voiceCombo.blockSignals(True)
         self.voiceCombo.clear()
         for profile in self.library.listVoices():
-            info = engineInfoFor(profile.engineId)
-            engineName = info.displayName if info else profile.engineId
-            self.voiceCombo.addItem(f"{profile.name}  ({engineName})", profile)
+            self.voiceCombo.addItem(describeVoice(profile), profile)
             if profile.voiceId == current:
                 self.voiceCombo.setCurrentIndex(self.voiceCombo.count() - 1)
         self.voiceCombo.blockSignals(False)
@@ -215,6 +215,38 @@ class SpeakView(ReportingView):
         index = self.languageCombo.findData(profile.language)
         self.languageCombo.setCurrentIndex(max(0, index))
         self.updateButtons()
+
+    def onRenameVoiceClicked(self) -> None:
+        profile = self.selectedVoice()
+        if profile is None:
+            return
+        otherNames = [
+            voice.name for voice in self.library.listVoices() if voice.voiceId != profile.voiceId
+        ]
+        newName = self.askNewName(profile.name, lambda name: renameProblem(name, otherNames))
+        if newName is None:
+            return
+        try:
+            renamed = self.library.renameVoice(profile, newName)
+        except OSError as exc:
+            self.refreshVoices()  # the folder may have moved before the name failed to save
+            self.reportError(
+                tr("Rename Voice"),
+                tr("Could not rename the voice in {path}.\n\n{reason}").format(
+                    path=profile.folder, reason=exc
+                ),
+            )
+            return
+        self.refreshVoices(select=renamed.voiceId)
+        self.reportStatus(
+            tr('Renamed the voice "{old}" to "{new}".').format(old=profile.name, new=renamed.name)
+        )
+
+    def askNewName(
+        self, currentName: str, problemFor: Callable[[str], str | None]
+    ) -> str | None:
+        """Kept a method so tests can answer for the person."""
+        return askNewName(self, currentName, problemFor)
 
     def onDeleteVoiceClicked(self) -> None:
         profile = self.selectedVoice()
@@ -280,11 +312,12 @@ class SpeakView(ReportingView):
 
     def onSynthesisFinished(self, path: str) -> None:
         self.finishJob(100)
-        self.lastSample = Path(path)
-        self.outputLabel.setText(tr("Last sample: {path}").format(path=self.lastSample))
-        self.player.play(self.lastSample)
+        self.samplesPanel.playNew(Path(path))
         self.reportStatus(tr("Playing the sample."))
-        self.updateButtons()
+
+    def onTextChosen(self, text: str) -> None:
+        self.textEdit.setPlainText(text)
+        self.textEdit.setFocus()
 
     def onJobFailed(self, kind: str, title: str, message: str) -> None:
         if kind != synthesisJob:
@@ -304,41 +337,13 @@ class SpeakView(ReportingView):
         self.progressBar.setValue(percent)
         self.updateButtons()
 
-    def onPlayClicked(self) -> None:
-        if self.lastSample is not None:
-            self.player.play(self.lastSample)
-
-    def onSaveClicked(self) -> None:
-        if self.lastSample is None:
-            return
-        target, _filter = QFileDialog.getSaveFileName(
-            self,
-            tr("Save Sample As"),
-            str(Path.home() / self.lastSample.name),
-            tr("WAV Audio (*.wav)"),
-        )
-        if not target:
-            return
-        runInBackground(
-            shutil.copyfile,
-            self.lastSample,
-            Path(target),
-            onSuccess=lambda _result: self.reportStatus(tr("Saved {path}.").format(path=target)),
-            onFailure=lambda message: self.reportError(
-                tr("Save Sample"),
-                tr("Could not save the sample to {path}.\n\n{reason}").format(
-                    path=target, reason=message
-                ),
-            ),
-        )
-
     def updateButtons(self) -> None:
         busy = self.controller.isBusy()
         hasVoice = self.selectedVoice() is not None
         hasText = bool(self.textEdit.toPlainText().strip())
         self.speakButton.setEnabled(not busy and hasVoice and hasText)
         self.cancelButton.setEnabled(busy and self.currentJobIsOurs)
-        self.playButton.setEnabled(self.lastSample is not None)
-        self.saveButton.setEnabled(self.lastSample is not None and not busy)
         self.deleteVoiceButton.setEnabled(hasVoice and not busy)
+        # Not mid-job: speaking reads the voice's folder, and training adds one.
+        self.renameVoiceButton.setEnabled(hasVoice and not busy)
         self.voiceCombo.setEnabled(not busy)

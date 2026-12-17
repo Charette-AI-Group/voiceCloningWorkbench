@@ -1,4 +1,4 @@
-"""Options > App Folders: where recordings, voices, samples and models are kept."""
+"""Options > File Locations: where recordings, cloned voices, samples and models are kept."""
 
 from __future__ import annotations
 
@@ -15,15 +15,17 @@ from voiceCloningWorkBench.services.folderService import FolderChange
 from voiceCloningWorkBench.services.translationService import tr, trNoop
 
 menuLabels = {
-    folderService.recordingsKind: trNoop("&Recordings..."),
-    folderService.voicesKind: trNoop("&Voices..."),
-    folderService.samplesKind: trNoop("Spoken &Samples..."),
+    folderService.recordingsKind: trNoop("O&riginal Voices..."),
+    folderService.voicesKind: trNoop("&Cloned Voices..."),
+    folderService.samplesKind: trNoop("&Generated Samples..."),
+    folderService.favoritesKind: trNoop("&Favorite Samples..."),
     folderService.modelsKind: trNoop("&Models..."),
 }
 dialogTitles = {
-    folderService.recordingsKind: trNoop("Recordings Folder"),
-    folderService.voicesKind: trNoop("Voices Folder"),
-    folderService.samplesKind: trNoop("Spoken Samples Folder"),
+    folderService.recordingsKind: trNoop("Original Voices Folder"),
+    folderService.voicesKind: trNoop("Cloned Voices Folder"),
+    folderService.samplesKind: trNoop("Generated Samples Folder"),
+    folderService.favoritesKind: trNoop("Favorite Samples Folder"),
     folderService.modelsKind: trNoop("Models Folder"),
 }
 
@@ -40,7 +42,7 @@ class FoldersMenu(QMenu):
     errorMessage = Signal(str, str)
 
     def __init__(self, parent: QWidget) -> None:
-        super().__init__(tr("App &Folders"), parent)
+        super().__init__(tr("&File Locations"), parent)
         self.setToolTipsVisible(True)
         self.folderActions = {}
         for kind in folderService.folderKinds:
@@ -73,7 +75,7 @@ class FoldersMenu(QMenu):
             folder = folderService.appFolder()
         except OSError as exc:
             self.errorMessage.emit(
-                tr("App Folders"),
+                tr("File Locations"),
                 tr("Could not open {folder}: {reason}").format(
                     folder=appConfig.dataRootDir, reason=exc
                 ),
@@ -81,7 +83,7 @@ class FoldersMenu(QMenu):
             return
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))):
             self.errorMessage.emit(
-                tr("App Folders"),
+                tr("File Locations"),
                 tr("Could not open {folder} in File Explorer.").format(folder=folder),
             )
 
@@ -132,7 +134,7 @@ class FoldersMenu(QMenu):
         kind = folderService.describeKind(change.kind)
         box = QMessageBox(self.parentWidget())
         box.setIcon(QMessageBox.Icon.Question)
-        box.setWindowTitle(tr("App Folders"))
+        box.setWindowTitle(tr("File Locations"))
         # Paths on lines of their own: they cannot wrap, and a tick box never does.
         box.setText(
             tr("Keep {kind} in this folder from now on?\n\n{folder}").format(

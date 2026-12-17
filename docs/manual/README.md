@@ -42,20 +42,23 @@ kind of file:
 
 | Folder | What is in it |
 |--------|---------------|
-| `Recordings` | Your takes, as WAV files |
-| `Voices` | One folder for each trained voice |
-| `Samples` | Everything the app has spoken |
+| `Original Voices` | Your takes: recordings of your own voice, which voices are cloned from |
+| `Cloned Voices` | One folder for each voice you have trained |
+| `Generated Samples` | Everything the app has spoken, kept by itself |
+| `Favorite Samples` | The samples you keep, with **Save As...** on the Test Voice tab |
 | `Models` | The AI models the app has downloaded (1.4 to 3 GB each) |
 
-To open it in File Explorer, choose **Open App Folder** at the bottom of **Options > App Folders**.
+To open it in File Explorer, choose **Open App Folder** at the bottom of
+**Options > File Locations**.
 
-To keep any of them somewhere else, such as on a bigger drive, choose **Options > App Folders**,
-then **Recordings...**, **Voices...**, **Spoken Samples...** or **Models...**, and pick a folder.
-Hovering over each one shows the folder it uses now. The app offers to move what is already in the
-old folder (ticked, unless you untick it), then restarts to switch: choose **Restart Now**, or
-**Later** to switch the next time you start it. The move happens as the app starts, before its
-window opens. Each kind of file needs a folder of its own: a folder already used for another kind,
-or inside one, is refused, and the status bar says why.
+To keep any of them somewhere else, such as on a bigger drive, choose **Options > File Locations**,
+then **Original Voices...**, **Cloned Voices...**, **Generated Samples...**,
+**Favorite Samples...** or **Models...**, and pick a folder. Hovering over each one shows the
+folder it uses now. The app offers to move what is already in the old folder (ticked, unless you
+untick it), then restarts to switch: choose **Restart Now**, or **Later** to switch the next time
+you start it. The move happens as the app starts, before its window opens. Each kind of file needs
+a folder of its own: a folder already used for another kind, or inside one, is refused, and the
+status bar says why.
 
 Your settings and the app's log stay in `%APPDATA%\Voice Cloning Workbench`. Paste that into the
 File Explorer address bar to open it.

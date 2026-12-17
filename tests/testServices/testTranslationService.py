@@ -113,6 +113,16 @@ def testTheReadingScriptIsInTheInterfaceLanguage() -> None:
     assert "gardien du phare" in loadReadingScript()
 
 
+@pytest.mark.parametrize("language", ["en", "fr"])
+def testThePassageIsOnlyWhatToReadAloud(language: str) -> None:
+    """How to read is a label of its own; the passage starts with the story."""
+    translationService.setLanguage(language)
+
+    firstWords = " ".join(loadReadingScript().split()[:3])
+
+    assert firstWords in ("The old lighthouse", "Chaque soir, au")
+
+
 def testAFrenchInterfaceStartsModelsInFrenchWhenTheySpeakIt() -> None:
     assert preferredLanguage(xttsInfo) == "en"
 
