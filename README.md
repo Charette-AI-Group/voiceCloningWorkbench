@@ -161,6 +161,29 @@ ruff check src tests
 
 The tests use a fake voice model and fake hardware, so they need neither PyTorch nor a GPU.
 
+## App icon
+
+The icon is the app in one picture: a studio microphone, the voice you record, beside a
+waveform played once in white and then again, the same shape, in gold: the copy the model learns
+to speak. It sits on a raspberry tile, so it is not mistaken for the group's indigo or violet
+apps, the orange Image Search Workbench or the teal File Rename Processing Workbench. It is drawn
+in code, the way Image Search Workbench's is: `tools/makeIcons.py` paints it separately at each
+size from 16 to 256 px - small sizes keep the microphone and one bar of each colour, drop the
+grille and the shadow, and put their lines on whole pixels rather than shrinking them to a
+blur - and packs them into `src/voiceCloningWorkBench/resources/voiceCloningWorkBench.ico`,
+with a 1024 px PNG beside it.
+
+Startup (`main.setAppIdentity`) sets it on every window and gives the app its own Windows taskbar
+ID, `Charette-AI-Group.VoiceCloningWorkbench`, so a window started by `pythonw.exe` (as
+`runApp.cmd` does) is not filed under Python with Python's icon. To redraw it after changing the
+design:
+
+```powershell
+.venv\Scripts\python.exe tools/makeIcons.py
+```
+
+A test fails if the drawing was changed and the icon not redrawn.
+
 ## Translations
 
 Every piece of text a user can see goes through `tr()` from `services/translationService.py`;
@@ -189,9 +212,9 @@ two differ in sections, steps or table rows, when the French names a button diff
 
 | Layer | Folder | Purpose |
 |-------|--------|---------|
-| Entry | `src/voiceCloningWorkBench/main.py` | Logging, `QApplication`, main window |
+| Entry | `src/voiceCloningWorkBench/main.py` | Logging, `QApplication`, the app's icon and taskbar ID, main window |
 | Config | `src/voiceCloningWorkBench/appConfig.py` | Paths, recording format, defaults, install commands |
-| Resources | `src/voiceCloningWorkBench/resources/` | Reading passages and `translations/fr.json` |
+| Resources | `src/voiceCloningWorkBench/resources/` | Reading passages, `translations/fr.json`, and the app icon (`.ico`, `.png`) drawn by `tools/makeIcons.py` |
 | UI | `src/voiceCloningWorkBench/ui/` | Widgets and dialogs only |
 | UI: workbench | `ui/workbench/` | The four tabs: `recordView`, `modelView`, `trainView`, `speakView`; `levelPanel` is the Record tab's volume, Check Level and meter; `samplesPanel` is the Test Voice tab's list of samples |
 | Services | `src/voiceCloningWorkBench/services/` | Business logic (no Qt widgets); settings, theme, window position, interface language and restart at the top level |
