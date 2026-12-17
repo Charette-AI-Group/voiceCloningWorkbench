@@ -15,7 +15,7 @@ import os
 import platform
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from types import ModuleType
 
 from voiceCloningWorkBench import appConfig
@@ -128,21 +128,21 @@ def detectHardware(
                     usable=False,
                 )
             )
+    command = torchCommandFor(torch is not None, gpus)
     if torch is None:
         notes.append(
-            tr("PyTorch is not installed, so no model can run yet. Install it with:\n{command}")
-            .format(
-                command=(
-                    appConfig.torchCudaInstallCommand if gpus else appConfig.torchCpuInstallCommand
-                )
-            )
+            tr(
+                "PyTorch is not installed, so no model can run yet. Press Install PyTorch "
+                "below, which runs:\n{command}"
+            ).format(command=command)
         )
-    elif gpus and not gpus[0].usable:
+    elif command:
         notes.append(
             tr(
                 "An NVIDIA GPU is present but this PyTorch was built without CUDA. To train "
-                "on the GPU, reinstall it with:\n{command}"
-            ).format(command=appConfig.torchCudaInstallCommand)
+                "on the GPU, press Install PyTorch below, which replaces it by running:\n"
+                "{command}"
+            ).format(command=command)
         )
     elif not gpus:
         notes.append(tr("No NVIDIA GPU was found. Models will run on the CPU, more slowly."))
@@ -155,6 +155,25 @@ def detectHardware(
         devices=(*gpus, cpu),
         notes=tuple(notes),
     )
+
+
+def torchCommandFor(torchInstalled: bool, gpus: Sequence[ComputeDevice]) -> str | None:
+    """The pip command that gets this computer the PyTorch it should have, if any.
+
+    The CUDA build where there is an NVIDIA GPU, else the CPU one; and with a
+    GPU that the installed PyTorch cannot use, the CUDA build in its place.
+    """
+    if not torchInstalled:
+        return appConfig.torchCudaInstallCommand if gpus else appConfig.torchCpuInstallCommand
+    if gpus and not any(gpu.usable for gpu in gpus):
+        return appConfig.torchCudaReplaceCommand
+    return None
+
+
+def torchInstallCommand(info: HardwareInfo) -> str | None:
+    """What Install PyTorch runs on the computer `info` describes; None if nothing to do."""
+    gpus = [device for device in info.devices if device.kind is DeviceKind.cuda]
+    return torchCommandFor(info.torchVersion is not None, gpus)
 
 
 def describeDevice(device: ComputeDevice) -> str:

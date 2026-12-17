@@ -27,7 +27,10 @@ from voiceCloningWorkBench.models.hardware import ComputeDevice, HardwareInfo, c
 from voiceCloningWorkBench.services.cloning import workbenchSettings
 from voiceCloningWorkBench.services.engines import engineRegistry, modelCache
 from voiceCloningWorkBench.services.engines.voiceEngine import VoiceEngine
-from voiceCloningWorkBench.services.hardware.hardwareService import describeDevice
+from voiceCloningWorkBench.services.hardware.hardwareService import (
+    describeDevice,
+    torchInstallCommand,
+)
 from voiceCloningWorkBench.services.hardware.hardwareWorker import HardwareWorker
 from voiceCloningWorkBench.services.recording.recordingService import formatDuration
 from voiceCloningWorkBench.services.translationService import tr
@@ -39,8 +42,8 @@ detectionWaitMs = 10000
 class ModelView(ReportingView):
     # Model, device or licence agreement changed.
     selectionChanged = Signal()
-    # The user confirmed installing a model: its name and its pip command.
-    # The window closes the app and opens the terminal that runs it.
+    # The user confirmed installing a model, or PyTorch: its name and its pip
+    # command. The window closes the app and opens the terminal that runs it.
     installRequested = Signal(str, str)
 
     def __init__(
@@ -55,6 +58,8 @@ class ModelView(ReportingView):
         self.hardware: HardwareInfo | None = None
         self.hardwareWorker: HardwareWorker | None = None
         self.deviceButtons: dict[str, QRadioButton] = {}
+        # What Install PyTorch runs, once detection has said what this computer needs.
+        self.torchCommand: str | None = None
 
         layout = QVBoxLayout(self)
         layout.addWidget(self.buildModelGroup(), 3)
@@ -144,6 +149,11 @@ class ModelView(ReportingView):
         layout.addWidget(self.hardwareNotesLabel)
 
         buttonRow = QHBoxLayout()
+        # Shown once detection finds PyTorch missing, or unable to use the GPU.
+        self.installTorchButton = QPushButton(tr("Install PyTorch"))
+        self.installTorchButton.setObjectName("installTorchButton")
+        self.installTorchButton.setVisible(False)
+        buttonRow.addWidget(self.installTorchButton)
         self.detectButton = QPushButton(tr("Detect Again"))
         self.detectButton.setObjectName("detectButton")
         buttonRow.addWidget(self.detectButton)
@@ -162,6 +172,7 @@ class ModelView(ReportingView):
         self.engineList.currentRowChanged.connect(self.onEngineChanged)
         self.licenseCheck.toggled.connect(self.onLicenseToggled)
         self.installButton.clicked.connect(self.onInstallClicked)
+        self.installTorchButton.clicked.connect(self.onInstallTorchClicked)
         self.detectButton.clicked.connect(self.startDetection)
         self.deviceGroup.buttonToggled.connect(self.onDeviceToggled)
 
@@ -246,15 +257,14 @@ class ModelView(ReportingView):
             status = tr("Installed. {note}").format(note=tr(info.downloadNote))
         elif missing == ["torch"]:
             status = tr(
-                "Installed, but PyTorch is missing. Install it as shown under Hardware "
-                "below, then restart the app."
+                "Installed, but PyTorch is missing: install it with Install PyTorch under "
+                "Hardware below."
             )
         elif needsTorch:
             # Installing the model first would pull in a PyTorch that cannot use the GPU.
             status = tr(
                 "Not installed. Every model also needs PyTorch, which is missing: install it "
-                "first, as shown under Hardware below, and restart the app. Then install the "
-                "model here."
+                "first with Install PyTorch under Hardware below, then install the model here."
             )
         elif first:
             status = tr(
@@ -292,10 +302,14 @@ class ModelView(ReportingView):
         if self.confirmInstall(info.displayName):
             self.installRequested.emit(info.displayName, info.installCommand)
 
-    def confirmInstall(self, model: str) -> bool:
+    def onInstallTorchClicked(self) -> None:
+        if self.torchCommand and self.confirmInstall("PyTorch", tr("Install PyTorch")):
+            self.installRequested.emit("PyTorch", self.torchCommand)
+
+    def confirmInstall(self, model: str, title: str | None = None) -> bool:
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Icon.Question)
-        box.setWindowTitle(tr("Install Model"))
+        box.setWindowTitle(title or tr("Install Model"))
         box.setText(
             tr(
                 "Install {model}? The app closes, a terminal window runs the install, and "
@@ -350,6 +364,8 @@ class ModelView(ReportingView):
             )
         self.hardwareNotesLabel.setText("\n\n".join(info.notes))
         self.hardwareNotesLabel.setVisible(bool(info.notes))
+        self.torchCommand = torchInstallCommand(info)
+        self.installTorchButton.setVisible(self.torchCommand is not None)
         self.fillDevices(info)
         device = info.device(self.selectedDeviceId())
         label = describeDevice(device) if device else tr("CPU")

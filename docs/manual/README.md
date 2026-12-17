@@ -7,7 +7,7 @@ anything you type. You work through four tabs, left to right:
 
 | # | Page | What it covers |
 |---|------|----------------|
-| 0 | [Getting started](getting-started.md) | Installing PyTorch and a voice model |
+| 0 | [Getting started](getting-started.md) | Installing the app, PyTorch and a voice model |
 | 1 | [Record your voice](record-your-voice.md) | Recording takes for a set length of time |
 | 2 | [Choose a model](choose-a-model.md) | Picking an AI model, and the GPU or CPU to run it on |
 | 3 | [Train your voice](train-your-voice.md) | Turning your recordings into a voice |
@@ -30,8 +30,9 @@ record in French.
 
 1. On **1. Record Voice**, set **Record For** to 2 minutes, press **Record**, and read the text on
    screen aloud.
-2. On **2. Choose Model**, choose **Coqui XTTS-v2** (press **Install Model** if it is not
-   installed yet), tick the licence agreement, and choose the GPU.
+2. On **2. Choose Model**, install PyTorch and the models if they are not installed yet (see
+   [Getting started](getting-started.md)), choose **Coqui XTTS-v2**, tick the licence agreement,
+   and choose the GPU.
 3. On **3. Train Voice**, give the voice a name and press **Train Voice**.
 4. On **4. Test Voice**, type something and press **Speak** (or Ctrl+Enter).
 
@@ -76,7 +77,7 @@ log file, it is `%APPDATA%\Voice Cloning Workbench\voiceCloningWorkbench.log`.
 | The level meter stays empty | The wrong microphone is chosen, or it is muted. Press **Check Level** to test it without recording. |
 | The meter says **Too Loud - Lower the Volume** | Move **Volume** to the left, or move back from the microphone; distorted takes make a distorted voice. |
 | The meter says **Too Quiet - Raise the Volume** with **Volume** at the far right | Raise the microphone's level in Windows: **Settings > System > Sound**, choose the microphone, then **Input volume**. See [Setting the volume](record-your-voice.md#setting-the-volume). |
-| The GPU is greyed out | PyTorch was installed without CUDA. See [Getting started](getting-started.md). |
+| The GPU is greyed out | PyTorch was installed without CUDA. Press **Install PyTorch** on **2. Choose Model**. |
 | "The GPU ran out of memory" | Close other programs that use the GPU (games, other AI tools), or choose the CPU. |
 | The window opens in an awkward place or size | Move or resize it and close the app; it reopens that way. To go back to the default, close the app and delete the `[window]` section from `%APPDATA%\Voice Cloning Workbench\settings.ini`. |
 | The install window ends in red | The messages above it say why, often no internet connection. Fix that, then press **Install Model** again. |

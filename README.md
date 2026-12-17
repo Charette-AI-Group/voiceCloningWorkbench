@@ -11,7 +11,24 @@ A desktop app (PySide6) that clones your voice in four steps, one tab each:
 The interface is in English or French: **Options > Language**. It follows the Windows language
 the first time, and the app restarts to switch.
 
+## Download
+
+For Windows 10 and 11, from the
+[Releases](https://github.com/Charette-AI-Group/voiceCloningWorkbench/releases) page:
+
+- `voiceCloningWorkbenchSetup-<version>.exe` installs the app for your Windows account, with no
+  administrator prompt, and adds it to the Start menu.
+- `VoiceCloningWorkbench-<version>-portable.zip` is the same app as a folder. Unzip it somewhere
+  you can write to (not Program Files: the app installs PyTorch and the voice models into it) and
+  run `VoiceCloningWorkbench.exe`.
+
+Neither is signed, so Windows SmartScreen may stop the first run: **More info > Run anyway**.
+PyTorch and the voice models are not included; the app installs them from the **Choose Model**
+tab (see the [user manual](docs/manual/getting-started.md)).
+
 ## One-time setup
+
+To run the app from this checkout instead:
 
 ```powershell
 cd W:\projects\26VCWB
@@ -37,7 +54,12 @@ CPU only:
 pip install torch torchaudio torchcodec
 ```
 
-The **Choose Model** tab shows what it found: the GPU, and whether this PyTorch can use it.
+The **Choose Model** tab shows what it found: the GPU, and whether this PyTorch can use it. Its
+**Install PyTorch** button runs the right one of these for this computer, the way Install Model
+does below, and it appears only when PyTorch is missing or cannot use the NVIDIA GPU that is there.
+Replacing a CPU-only PyTorch takes `pip install --force-reinstall --no-deps ...` from the CUDA
+index (`appConfig.torchCudaReplaceCommand`): plain `pip install torch` sees torch installed and
+leaves it.
 
 ### Voice models
 
@@ -62,8 +84,9 @@ Or from the app: **Choose Model > Install Model** closes the app and opens a Pow
 that waits for it to exit, runs the model's `installCommand` (from its `EngineInfo`) with the
 app's own interpreter (`python -m pip`), then starts the app again. The app has to be closed
 because it loads PyTorch at startup to detect the GPU, and Windows will not let pip replace a DLL
-that a running program has loaded. See `services/engines/installService.py`. PyTorch itself is
-still installed by hand, first: a model installed without it brings a CPU-only PyTorch.
+that a running program has loaded. See `services/engines/installService.py`. PyTorch goes first,
+with **Install PyTorch** on the same tab or by hand: a model installed without it brings a
+CPU-only PyTorch, so Install Model waits for it.
 
 All four models share one environment, installed in the order they are listed. That order was
 tested from a fresh environment: PyTorch, then the app's own install commands for Chatterbox,
@@ -184,6 +207,50 @@ design:
 
 A test fails if the drawing was changed and the icon not redrawn.
 
+## Releases and the packaged app
+
+`.github/workflows/build.yml` runs the tests and builds the packaged app on every push; the
+installer and the portable zip are under the run's **Artifacts**. Pushing a version tag also
+publishes them as a GitHub Release, with the tag's message as the release notes:
+
+```powershell
+git tag -a v0.9.0 -m "What changed"
+git push origin v0.9.0
+```
+
+The tag must match `appConfig.appVersion` (and `pyproject.toml`), or the workflow stops before
+building.
+
+The packaged app is not frozen with PyInstaller, as Active Control Beam & Plate is: this app
+installs PyTorch and the voice models while it runs, through its own Python and pip, and a frozen
+app has no Python to run pip with. `tools/buildBundle.py` builds a folder instead:
+
+- `python\`: a copy of the Python 3.14 that runs the build, with pip, PySide6 and the app
+  installed into it. The parts of Qt the app never loads (WebEngine, QML, 3D, Qt's tools and
+  most translations) are left out, which takes it from 740 MB to about 165 MB.
+- `VoiceCloningWorkbench.exe`: a small launcher (`tools/launcher/launcher.cs`, compiled with the C#
+  compiler that ships with Windows) that carries the icon and the version, starts
+  `python\pythonw.exe -m voiceCloningWorkBench.main`, and shuts that Python off from the user's
+  own Python setup (`PYTHONNOUSERSITE`, no `PYTHONHOME` or `PYTHONPATH`).
+- `docs\manual\`: the manuals, which `appConfig.findAppRoot` finds beside the Python when there
+  is no checkout around the package.
+
+The build then checks that the expected files landed, reads the launcher's version stamp back,
+and runs `VoiceCloningWorkbench.exe --selftest`, which builds the window offscreen against
+scratch folders and checks the resources, the manuals, Qt Multimedia, and that the app's Python
+has pip and no user site folder (`src/voiceCloningWorkBench/selftest.py`).
+`tools/buildInstaller.py` compiles `installer/voiceCloningWorkbench.iss` with Inno Setup 6 into a
+per-user installer: under `LOCALAPPDATA\Programs` the folder belongs to the user, so pip can write
+to it later. An upgrade replaces the app, Qt and pip but keeps PyTorch and the models installed
+since; uninstalling removes them too, but never the recordings, voices or downloads in Documents.
+
+To build both locally (Inno Setup: `winget install JRSoftware.InnoSetup`):
+
+```powershell
+.venv\Scripts\python.exe tools\buildBundle.py
+.venv\Scripts\python.exe tools\buildInstaller.py
+```
+
 ## Translations
 
 Every piece of text a user can see goes through `tr()` from `services/translationService.py`;
@@ -212,7 +279,7 @@ two differ in sections, steps or table rows, when the French names a button diff
 
 | Layer | Folder | Purpose |
 |-------|--------|---------|
-| Entry | `src/voiceCloningWorkBench/main.py` | Logging, `QApplication`, the app's icon and taskbar ID, main window |
+| Entry | `src/voiceCloningWorkBench/main.py` | Logging, `QApplication`, the app's icon and taskbar ID, main window; `--selftest` runs `selftest.py` |
 | Config | `src/voiceCloningWorkBench/appConfig.py` | Paths, recording format, defaults, install commands |
 | Resources | `src/voiceCloningWorkBench/resources/` | Reading passages, `translations/fr.json`, and the app icon (`.ico`, `.png`) drawn by `tools/makeIcons.py` |
 | UI | `src/voiceCloningWorkBench/ui/` | Widgets and dialogs only |
@@ -224,6 +291,7 @@ two differ in sections, steps or table rows, when the French names a button diff
 | Services: cloning | `services/cloning/` | Training and speaking (`voiceCloningService`), the voice library, saved choices, and the job thread |
 | Services: samples | `services/samples/` | The spoken samples: `sampleFile` keeps each one's text, voice and description inside its WAV (a `vcwb` JSON chunk for the app, standard INFO tags for File Explorer); `sampleLibraryService` lists, describes and deletes them |
 | Models | `src/voiceCloningWorkBench/models/` | Plain dataclasses: recordings, engine info, hardware, voice profiles, spoken samples |
+| Tools | `tools/`, `installer/` | The icon, the packaged app and its launcher, and the installer; see above |
 
 Training and speaking run on one long-lived `QThread` (`voiceJobWorker.py`) that keeps the loaded
 model between jobs, so the window never freezes and a model loads once. To add a model, write a

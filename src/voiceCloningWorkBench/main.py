@@ -63,6 +63,13 @@ def setAppIdentity(app: QApplication) -> None:
 
 
 def main() -> int:
+    if "--selftest" in sys.argv:
+        # Before logging or anything else that writes to the user's folders.
+        from voiceCloningWorkBench.selftest import runSelfTest
+
+        index = sys.argv.index("--selftest")
+        reportPath = sys.argv[index + 1] if index + 1 < len(sys.argv) else None
+        return runSelfTest(reportPath)
     configureLogging()
     app = QApplication(sys.argv)
     app.setApplicationName(appConfig.appName)

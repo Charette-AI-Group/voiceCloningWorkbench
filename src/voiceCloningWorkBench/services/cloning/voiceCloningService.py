@@ -65,14 +65,9 @@ def readinessProblem(engine: VoiceEngine, licenseAccepted: bool) -> str | None:
     missing = engine.missingModules()
     if "torch" in missing:
         return tr(
-            "PyTorch is not installed, and every voice model needs it. In a terminal, "
-            "in the project folder with the environment activated, run:\n\n"
-            "{gpuCommand}\n\n(or, with no NVIDIA GPU: {cpuCommand})\n\n"
-            "Then restart the app, and install the model with Install Model on the "
-            "Choose Model tab."
-        ).format(
-            gpuCommand=appConfig.torchCudaInstallCommand,
-            cpuCommand=appConfig.torchCpuInstallCommand,
+            "PyTorch is not installed, and every voice model needs it. Press Install "
+            "PyTorch on the Choose Model tab: the app closes, installs it in a terminal "
+            "window, and starts again. Then install the model there with Install Model."
         )
     if missing:
         return tr(

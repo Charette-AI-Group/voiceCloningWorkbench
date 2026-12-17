@@ -9,6 +9,12 @@ from PySide6.QtMultimedia import QtAudio
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from voiceCloningWorkBench import appConfig
+from voiceCloningWorkBench.models.hardware import (
+    ComputeDevice,
+    DeviceKind,
+    HardwareInfo,
+    cpuDeviceId,
+)
 from voiceCloningWorkBench.models.recording import AudioInputInfo, DurationUnit
 from voiceCloningWorkBench.models.voiceProfile import TrainingRequest, VoiceProfile
 from voiceCloningWorkBench.services import translationService
@@ -23,6 +29,7 @@ from voiceCloningWorkBench.services.cloning.voiceLibraryService import (
 from voiceCloningWorkBench.services.engines import engineRegistry
 from voiceCloningWorkBench.services.engines.modelCache import repoFolder
 from voiceCloningWorkBench.services.engines.voiceEngine import VoiceEngine
+from voiceCloningWorkBench.services.hardware import hardwareService
 from voiceCloningWorkBench.services.recording.audioRecorder import AudioRecorder
 from voiceCloningWorkBench.services.recording.recordingService import RecordingService
 from voiceCloningWorkBench.ui.dialogs.renameVoiceDialog import RenameVoiceDialog
@@ -396,6 +403,64 @@ def testTheInstallQuestionOffersInstallAndCancel(qtbot) -> None:
     assert not view.confirmInstall("Coqui XTTS-v2")
     assert seen[0].startswith("Install Coqui XTTS-v2? The app closes")
     assert sorted(seen[1:]) == ["Cancel", "Install"]
+
+
+def detected(view: ModelView, qtbot, monkeypatch, torch: bool, cuda: bool) -> None:
+    """Run detection as if this computer had, or had not, PyTorch and a usable GPU."""
+    gpu = ComputeDevice("cuda:0", DeviceKind.cuda, "Test GPU", 24.0, usable=torch and cuda)
+    info = HardwareInfo(
+        cpuName="Test CPU",
+        cpuCores=8,
+        torchVersion="2.15.0" if torch else None,
+        devices=(gpu, ComputeDevice(cpuDeviceId, DeviceKind.cpu, "Test CPU")),
+    )
+    monkeypatch.setattr(hardwareService, "detectHardware", lambda: info)
+    with qtbot.waitSignal(view.selectionChanged, timeout=5000):
+        view.startDetection()
+    qtbot.waitUntil(lambda: view.hardwareWorker is None, timeout=5000)
+
+
+def testInstallPyTorchAppearsOnlyWhenThereIsSomethingToInstall(qtbot, monkeypatch) -> None:
+    view = makeModelView(qtbot)
+    assert view.installTorchButton.isHidden()  # nothing known before detection
+
+    detected(view, qtbot, monkeypatch, torch=True, cuda=True)
+    assert view.installTorchButton.isHidden()
+
+    detected(view, qtbot, monkeypatch, torch=False, cuda=False)
+    assert not view.installTorchButton.isHidden()
+    assert view.torchCommand == appConfig.torchCudaInstallCommand
+
+    detected(view, qtbot, monkeypatch, torch=True, cuda=False)
+    assert not view.installTorchButton.isHidden()
+    assert view.torchCommand == appConfig.torchCudaReplaceCommand
+
+
+def testInstallPyTorchAsksThenHandsTheCommandToTheWindow(qtbot, monkeypatch) -> None:
+    view = makeModelView(qtbot)
+    detected(view, qtbot, monkeypatch, torch=False, cuda=False)
+    requested: list[tuple[str, str]] = []
+    view.installRequested.connect(lambda name, command: requested.append((name, command)))
+    asked: list[tuple[str, str | None]] = []
+
+    def answer(name: str, title: str | None = None) -> bool:
+        asked.append((name, title))
+        return len(asked) > 1  # Cancel the first time, Install the second
+
+    monkeypatch.setattr(view, "confirmInstall", answer)
+    view.installTorchButton.click()
+    assert requested == []
+    view.installTorchButton.click()
+
+    assert asked == [("PyTorch", "Install PyTorch")] * 2
+    assert requested == [("PyTorch", appConfig.torchCudaInstallCommand)]
+
+
+def testWithoutPyTorchAModelSaysToUseInstallPyTorch(qtbot, monkeypatch) -> None:
+    installedAs(monkeypatch, ["torch", "TTS"])
+    view = makeModelView(qtbot)
+
+    assert "Install PyTorch under Hardware below" in view.statusLabel.text()
 
 
 def testChoosingAModelIsRememberedAndAnnounced(qtbot) -> None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 from PySide6.QtCore import QStandardPaths
@@ -25,7 +26,24 @@ donateColour = "#f0b232"
 donateTextColour = "#1f1e1b"
 donatePressedColour = "#d9991f"
 
+
+
+def findAppRoot(packageRoot: Path, prefix: Path) -> Path:
+    """The folder the manuals are in: the checkout, or the packaged app's own.
+
+    The packaged app (tools/buildBundle.py) is a folder holding its private
+    Python in python\\ and the manuals in docs\\. There the package sits in
+    that Python's site-packages, with no pyproject.toml above it.
+    """
+    return packageRoot if (packageRoot / "pyproject.toml").is_file() else prefix.parent
+
+
 projectRoot = Path(__file__).resolve().parents[2]
+appRoot = findAppRoot(projectRoot, Path(sys.prefix))
+isPackaged = appRoot != projectRoot
+# The packaged app's launcher, and the folder it installs to. No spaces, so a
+# script that forgets to quote a path still finds it.
+executableName = "VoiceCloningWorkbench"
 resourcesDir = Path(__file__).resolve().parent / "resources"
 # Drawn by tools/makeIcons.py. The app runs without one if it is missing.
 iconFile = resourcesDir / "voiceCloningWorkBench.ico"
@@ -36,7 +54,7 @@ appUserModelId = f"{organizationName}.VoiceCloningWorkbench"
 
 # Help > User Manual. The copy in the checkout is what a new app has, and it is
 # enough: the menu item works from the first run rather than being a promise.
-manualPath = projectRoot / "docs" / "manual" / "README.md"
+manualPath = appRoot / "docs" / "manual" / "README.md"
 # Publishing is opt-in. Set this once the manual is pushed somewhere that
 # renders markdown - GitHub shows screenshots that a local .md opened in an
 # editor does not - and the published copy becomes the preferred one, with the
@@ -50,7 +68,7 @@ manualUrl = ""
 # copy is opt-in the same way, and with none the local French copy is used
 # rather than the English one online.
 #     frenchManualUrl = f"{repoUrl}/blob/main/docs/manual/fr/README.md"
-frenchManualPath = projectRoot / "docs" / "manual" / "fr" / "README.md"
+frenchManualPath = appRoot / "docs" / "manual" / "fr" / "README.md"
 frenchManualUrl = ""
 # How long to wait for the published copy before falling back to the local one.
 manualTimeoutSeconds = 3.0
@@ -113,6 +131,13 @@ torchCudaInstallCommand = (
     "pip install torch torchaudio torchcodec --index-url https://download.pytorch.org/whl/cu132"
 )
 torchCpuInstallCommand = "pip install torch torchaudio torchcodec"
+# Replaces a PyTorch built without CUDA once an NVIDIA GPU is there: the plain
+# command leaves it, since "torch" is already installed. --no-deps keeps what
+# the models brought; on Windows the CUDA build carries its own CUDA libraries.
+torchCudaReplaceCommand = (
+    "pip install --force-reinstall --no-deps torch torchaudio torchcodec "
+    "--index-url https://download.pytorch.org/whl/cu132"
+)
 
 # How long closing the window waits for a running voice job before giving up.
 jobShutdownWaitMs = 3000

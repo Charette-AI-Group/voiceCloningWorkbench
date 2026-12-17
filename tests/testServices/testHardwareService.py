@@ -9,6 +9,7 @@ from voiceCloningWorkBench.models.hardware import DeviceKind, cpuDeviceId
 from voiceCloningWorkBench.services.hardware.hardwareService import (
     detectHardware,
     parseNvidiaSmi,
+    torchInstallCommand,
 )
 
 
@@ -45,6 +46,8 @@ def testWithoutTorchTheGpuIsShownButNotUsable() -> None:
     assert info.bestDeviceId == cpuDeviceId
     # The advice names the CUDA build, since there is a GPU to use it.
     assert appConfig.torchCudaInstallCommand in info.notes[0]
+    assert "Install PyTorch" in info.notes[0]
+    assert torchInstallCommand(info) == appConfig.torchCudaInstallCommand
 
 
 def testACpuOnlyTorchWithAGpuPresentSaysHowToFixIt() -> None:
@@ -52,6 +55,9 @@ def testACpuOnlyTorchWithAGpuPresentSaysHowToFixIt() -> None:
 
     assert not info.devices[0].usable
     assert "without CUDA" in info.notes[0]
+    # Plain pip install would see torch installed and leave it: it has to be replaced.
+    assert torchInstallCommand(info) == appConfig.torchCudaReplaceCommand
+    assert "--force-reinstall --no-deps" in info.notes[0]
 
 
 def testNoGpuAnywhereMeansCpuOnly() -> None:
@@ -64,3 +70,14 @@ def testNoGpuAnywhereMeansCpuOnly() -> None:
 def testNvidiaSmiOutputIsParsedForNameAndMemory() -> None:
     assert parseNvidiaSmi("A, 8192\nB, n/a\n\n") == [("A", 8.0), ("B", None)]
     assert parseNvidiaSmi(None) == []
+
+
+def testInstallPyTorchGetsTheBuildThisComputerShouldHave() -> None:
+    """None when there is nothing to install; the CPU build when there is no GPU."""
+    noGpu = detectHardware(lambda: None, lambda: None)
+    working = detectHardware(lambda: fakeTorch([("RTX 4090", 24 * 1024**3)]), lambda: None)
+    cpuOnly = detectHardware(lambda: fakeTorch([], cuda=None), lambda: None)
+
+    assert torchInstallCommand(noGpu) == appConfig.torchCpuInstallCommand
+    assert torchInstallCommand(working) is None
+    assert torchInstallCommand(cpuOnly) is None
