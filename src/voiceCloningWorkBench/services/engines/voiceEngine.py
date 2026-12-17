@@ -20,6 +20,7 @@ from pathlib import Path
 from voiceCloningWorkBench.models.engineInfo import EngineInfo
 from voiceCloningWorkBench.models.voiceProfile import VoiceProfile
 from voiceCloningWorkBench.services.cloning.jobContext import JobContext
+from voiceCloningWorkBench.services.engines import modelCache
 from voiceCloningWorkBench.services.translationService import tr
 
 logger = logging.getLogger(__name__)
@@ -62,11 +63,7 @@ class VoiceEngine(ABC):
         if self.isLoadedOn(device):
             return
         self.unload()
-        context.report(
-            tr(
-                "Loading {model} on {device}. {note} This can take a few minutes the first time."
-            ).format(model=self.info.displayName, device=device, note=tr(self.info.downloadNote))
-        )
+        context.report(self.loadingMessage(device))
         self.loadModel(device, context)
         self.device = device
 
@@ -76,6 +73,16 @@ class VoiceEngine(ABC):
         self.releaseModel()
         self.device = None
         releaseGpuMemory()
+
+    def loadingMessage(self, device: str) -> str:
+        """Mentions the download only while there is one to come."""
+        if modelCache.isDownloaded(self.info):
+            return tr("Loading {model} on {device}...").format(
+                model=self.info.displayName, device=device
+            )
+        return tr(
+            "Loading {model} on {device}. {note} This can take a few minutes the first time."
+        ).format(model=self.info.displayName, device=device, note=tr(self.info.downloadNote))
 
     @abstractmethod
     def loadModel(self, device: str, context: JobContext) -> None: ...

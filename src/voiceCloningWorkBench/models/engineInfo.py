@@ -6,6 +6,16 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
+class ModelFile:
+    """A file a model downloads from Hugging Face into the Models folder, on first use."""
+
+    repoId: str
+    filename: str
+    # A pinned commit, or None for whichever version the model library fetches.
+    revision: str | None = None
+
+
+@dataclass(frozen=True)
 class EngineInfo:
     engineId: str
     displayName: str
@@ -28,6 +38,9 @@ class EngineInfo:
     downloadNote: str
     # Anything else worth knowing before installing it.
     installNote: str = ""
+    # What it downloads on first use. Empty means not known, so the app goes on
+    # warning that a download may come.
+    downloads: tuple[ModelFile, ...] = ()
 
     def languageName(self, code: str) -> str:
         return dict(self.languages).get(code, code)

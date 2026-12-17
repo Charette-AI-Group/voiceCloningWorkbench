@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QPalette
 from PySide6.QtMultimedia import QtAudio
 from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -20,6 +21,7 @@ from voiceCloningWorkBench.services.cloning.voiceLibraryService import (
     renameProblem,
 )
 from voiceCloningWorkBench.services.engines import engineRegistry
+from voiceCloningWorkBench.services.engines.modelCache import repoFolder
 from voiceCloningWorkBench.services.engines.voiceEngine import VoiceEngine
 from voiceCloningWorkBench.services.recording.audioRecorder import AudioRecorder
 from voiceCloningWorkBench.services.recording.recordingService import RecordingService
@@ -281,12 +283,13 @@ def testEveryModelIsListedWithHowToInstallIt(qtbot, monkeypatch) -> None:
     assert view.installButton.isEnabled()
     explanation = view.installExplanationLabel.text()
     # The command as run, and what pressing the button will do.
-    assert '<code>pip install "coqui-tts[codec]" six "transformers&gt;=5.18,&lt;5.21"</code>' in (
-        explanation
-    )
+    assert "<code>pip install chatterbox-tts==0.1.7; pip install " in explanation
     assert "terminal window" in explanation
     assert "starts again" in explanation
     # XTTS-v2 cannot download until its licence is agreed to.
+    view.engineList.setCurrentRow(1)
+    xtts = view.installExplanationLabel.text()
+    assert '<code>pip install "coqui-tts[codec]==0.28.0" six ' in xtts
     assert not view.licenseCheck.isHidden()
 
 
@@ -295,6 +298,28 @@ def testAnInstalledModelHasNothingToInstall(qtbot, monkeypatch) -> None:
     view = makeModelView(qtbot)
 
     assert view.statusLabel.text().startswith("Installed.")
+    assert view.installPanel.isHidden()
+
+
+def downloadAll(engine: VoiceEngine) -> None:
+    """Put the model's files where Hugging Face's hub cache keeps finished downloads."""
+    for file in engine.info.downloads:
+        snapshot = file.revision or "0123456789abcdef0123456789abcdef01234567"
+        path = repoFolder(appConfig.modelsDir, file.repoId) / "snapshots" / snapshot / file.filename
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"weights")
+
+
+def testAnInstalledModelWhoseFilesAreDownloadedSaysSo(qtbot, monkeypatch) -> None:
+    """Regression: the status said the model downloads on first use, long after it had."""
+    installedAs(monkeypatch, [])
+    view = makeModelView(qtbot)
+    assert "downloads on first use" in view.statusLabel.text()
+
+    downloadAll(view.selectedEngine())
+    view.show()  # back on the tab after the model was first used
+
+    assert view.statusLabel.text() == "Installed and downloaded."
     assert view.installPanel.isHidden()
 
 
@@ -313,6 +338,7 @@ def testXttsAfterChatterboxOffersInstallModelToRepairIt(qtbot, monkeypatch) -> N
     monkeypatch.setattr(VoiceEngine, "missingModules", lambda self: [])
     monkeypatch.setattr("importlib.metadata.version", lambda name: "5.2.0")
     view = makeModelView(qtbot)
+    view.engineList.setCurrentRow(1)
 
     assert view.selectedEngine().info.engineId == "xtts-v2"
     assert view.statusLabel.text().startswith("Installed, but not usable yet.")
@@ -378,13 +404,14 @@ def testChoosingAModelIsRememberedAndAnnounced(qtbot) -> None:
     with qtbot.waitSignal(view.selectionChanged):
         view.engineList.setCurrentRow(1)
 
-    assert workbenchSettings.loadEngineId() == "chatterbox-multilingual"
-    assert view.licenseCheck.isHidden()
-    assert makeModelView(qtbot).selectedEngine().info.engineId == "chatterbox-multilingual"
+    assert workbenchSettings.loadEngineId() == "xtts-v2"
+    assert not view.licenseCheck.isHidden()
+    assert makeModelView(qtbot).selectedEngine().info.engineId == "xtts-v2"
 
 
 def testTheLicenseAgreementIsKeptPerModel(qtbot) -> None:
     view = makeModelView(qtbot)
+    view.engineList.setCurrentRow(1)
 
     view.licenseCheck.setChecked(True)
 
@@ -671,3 +698,41 @@ def testANewlyTrainedVoiceIsSelected(qtbot, jobController, fakeEngine, makeTake)
 
     assert view.selectedVoice() == profile
     assert view.speakButton.isEnabled()
+
+
+def testOnAFreshInstallOnlyTheFirstModelCanBeInstalled(qtbot, monkeypatch) -> None:
+    """The models install in the order they were tested in together; the others wait, grey."""
+    installedAs(monkeypatch, ["TTS"])
+    view = makeModelView(qtbot)
+    grey = view.palette().brush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text).color()
+
+    shades = [view.engineList.item(row).foreground().color() for row in range(len(view.engines))]
+    assert shades[0] != grey
+    assert shades[1:] == [grey] * (len(view.engines) - 1)
+    assert view.selectedEngine().info.engineId == "chatterbox-multilingual"
+    assert view.installButton.isEnabled()
+
+    view.engineList.setCurrentRow(1)
+    assert "Install Chatterbox Multilingual (Resemble AI) first" in view.statusLabel.text()
+    assert not view.installPanel.isHidden()
+    assert not view.installButton.isEnabled()
+
+
+def testInstallingAModelUngreysTheNext(qtbot, monkeypatch) -> None:
+    installed = {"chatterbox-multilingual"}
+    monkeypatch.setattr(
+        VoiceEngine,
+        "missingModules",
+        lambda self: [] if self.info.engineId in installed else ["someModule"],
+    )
+    for engine in engineRegistry.allEngines():
+        monkeypatch.setattr(type(engine), "setupProblem", lambda self: None)
+    view = makeModelView(qtbot)
+    grey = view.palette().brush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text).color()
+
+    greyed = [view.engineList.item(row).foreground().color() == grey for row in range(4)]
+    assert greyed == [False, False, True, True]
+    view.engineList.setCurrentRow(1)
+    assert view.installButton.isEnabled()
+    view.engineList.setCurrentRow(3)
+    assert "Install Coqui XTTS-v2 first" in view.statusLabel.text()

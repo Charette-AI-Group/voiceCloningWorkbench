@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from voiceCloningWorkBench.models.engineInfo import EngineInfo
+from voiceCloningWorkBench.models.engineInfo import EngineInfo, ModelFile
 from voiceCloningWorkBench.models.voiceProfile import VoiceProfile
 from voiceCloningWorkBench.services.cloning.jobContext import JobContext
 from voiceCloningWorkBench.services.engines.voiceEngine import (
@@ -69,12 +69,12 @@ xttsInfo = EngineInfo(
     # later, although this adapter never asks it to decode anything; and
     # 0.28 imports six without declaring it.
     modules=("torch", "torchcodec", "six", "TTS"),
-    installCommand=f'pip install "coqui-tts[codec]" six "transformers{transformersRange}"',
+    # Exact versions: the ones tested together with the other models (README).
+    installCommand=f'pip install "coqui-tts[codec]==0.28.0" six "transformers{transformersRange}"',
     downloadNote=trNoop("The model is about 1.9 GB and downloads on first use."),
-    # Chatterbox pins transformers 5.2.0; installing either moves the other's.
-    installNote=trNoop(
-        "Coqui XTTS-v2 and Chatterbox need different versions of the transformers "
-        "library, so install only one of the two in this environment."
+    downloads=tuple(
+        ModelFile("tts-hub/XTTS-v2", name)
+        for name in ("model.pth", "config.json", "vocab.json", "speakers_xtts.pth", "mel_stats.pth")
     ),
 )
 

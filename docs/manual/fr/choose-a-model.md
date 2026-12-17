@@ -10,9 +10,16 @@ l'installe.
 
 | Modèle | Points forts | Licence |
 |--------|--------------|---------|
-| **Coqui XTTS-v2** | 17 langues ; apprend de toutes vos prises | Usage non commercial uniquement. Cochez **J'accepte la licence de ce modèle** pour qu'il puisse se télécharger. |
 | **Chatterbox Multilingual** | 23 langues ; expressif | MIT. Tout ce qu'il dit porte un filigrane inaudible qui le signale comme généré par l'IA. |
+| **Coqui XTTS-v2** | 17 langues ; apprend de toutes vos prises | Usage non commercial uniquement. Cochez **J'accepte la licence de ce modèle** pour qu'il puisse se télécharger. |
 | **F5-TTS v1** | Anglais et chinois très naturels | Usage non commercial uniquement. Télécharge aussi Whisper pour transcrire votre extrait. |
+| **F5-TTS Québec** | Français avec l'accent québécois | Usage non commercial uniquement. Télécharge aussi Whisper pour transcrire votre extrait. |
+
+**F5-TTS Québec** est F5-TTS entraîné davantage sur 12 heures de français québécois : la voix
+qu'il clone parle donc avec l'accent québécois. Il parle français seulement. Écrivez les nombres en
+lettres (*quatre-vingt-dix-sept*, pas *97*) : il les dit plus sûrement. Il a été publié sur
+Hugging Face par un auteur indépendant, et non par les créateurs de F5-TTS. Il fonctionne avec la
+même bibliothèque que **F5-TTS v1** : installer l'un installe les deux.
 
 Votre choix est retenu pour la prochaine fois.
 
@@ -24,6 +31,21 @@ Une fenêtre de terminal exécute la commande, dans l'environnement Python de l'
 téléchargement peut prendre plusieurs minutes. Une fois terminé, la fenêtre indique si
 l'installation a réussi, et l'application redémarre d'elle-même. Appuyez sur Entrée pour fermer la
 fenêtre.
+
+Les modèles s'installent l'un après l'autre, dans l'ordre de la liste, celui dans lequel ils ont été
+testés ensemble. Un modèle dont le tour n'est pas venu est gris dans la liste : sélectionnez-le, et
+son état nomme le modèle à installer d'abord ; son bouton **Installer le modèle** n'est pas
+disponible. Installer ce modèle rend le suivant disponible.
+
+Avant cette dernière ligne, pip peut afficher des conflits de versions en rouge, qui commencent par
+*ERROR: pip's dependency resolver*. Ils sont connus et sans conséquence : les modèles fonctionnent
+avec les versions installées. Si l'un d'eux ne fonctionnait plus, son état dans cet onglet le
+dirait, avec la marche à suivre.
+
+Les fichiers d'un modèle se téléchargent depuis Internet la première fois que vous entraînez une
+voix ou la faites parler avec lui, et restent dans le dossier `Models`. Ils ne se téléchargent plus
+ensuite : l'état indique alors *Installé et téléchargé.*, et le chargement du modèle prend quelques
+secondes plutôt que quelques minutes.
 
 L'application se ferme parce que Windows ne permet pas à une installation de remplacer des
 fichiers qu'un programme en cours d'exécution utilise. Si PyTorch est manquant, le bouton est

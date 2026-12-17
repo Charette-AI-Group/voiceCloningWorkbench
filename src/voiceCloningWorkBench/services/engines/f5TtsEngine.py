@@ -6,13 +6,24 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from voiceCloningWorkBench.models.engineInfo import EngineInfo
+from voiceCloningWorkBench.models.engineInfo import EngineInfo, ModelFile
 from voiceCloningWorkBench.models.voiceProfile import VoiceProfile
 from voiceCloningWorkBench.services.cloning.jobContext import JobContext
 from voiceCloningWorkBench.services.engines.voiceEngine import VoiceEngine
 from voiceCloningWorkBench.services.translationService import tr, trNoop
 
 referenceFileName = "f5Reference.wav"
+
+# Both F5-TTS models also download the vocoder that turns their output into
+# sound, and Whisper, which writes down what is said in the clip at training.
+vocoderFiles = (
+    ModelFile("charactr/vocos-mel-24khz", "config.yaml"),
+    ModelFile("charactr/vocos-mel-24khz", "pytorch_model.bin"),
+)
+whisperFiles = (
+    ModelFile("openai/whisper-large-v3-turbo", "config.json"),
+    ModelFile("openai/whisper-large-v3-turbo", "model.safetensors"),
+)
 
 f5TtsInfo = EngineInfo(
     engineId="f5-tts",
@@ -31,15 +42,49 @@ f5TtsInfo = EngineInfo(
     licenseUrl="https://huggingface.co/SWivid/F5-TTS",
     requiresLicenseAgreement=False,
     modules=("torch", "f5_tts"),
-    installCommand="pip install f5-tts",
+    installCommand="pip install f5-tts==1.2.0",
     downloadNote=trNoop(
         "The model is about 1.4 GB, plus 1.6 GB for Whisper, and downloads on first use."
     ),
-    installNote=trNoop(
-        "F5-TTS and Chatterbox need different versions of the gradio library, so "
-        "install only one of the two in this environment."
+    downloads=(
+        ModelFile("SWivid/F5-TTS", "F5TTS_v1_Base/model_1250000.safetensors"),
+        *vocoderFiles,
+        *whisperFiles,
     ),
 )
+
+
+class SoundfileTorchaudio:
+    """torchaudio as F5-TTS's inference code sees it, but load() reads with soundfile.
+
+    torchaudio 2.9 and later leaves load() to torchcodec, which needs FFmpeg's DLLs
+    installed in Windows. Without them F5-TTS could not read its own reference
+    clip, and speaking failed. The clip is a WAV file, which soundfile reads by
+    itself. Everything else, such as Resample, is torchaudio's own.
+    """
+
+    def __init__(self, torchaudio: Any) -> None:
+        self.torchaudio = torchaudio
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.torchaudio, name)
+
+    @staticmethod
+    def load(uri: Any, *args: Any, **kwargs: Any) -> tuple[Any, int]:
+        """Like torchaudio.load: float samples shaped (channels, frames), and the rate."""
+        import soundfile
+        import torch
+
+        data, rate = soundfile.read(str(uri), dtype="float32", always_2d=True)
+        return torch.from_numpy(data.T.copy()), rate
+
+
+def readClipsWithoutFfmpeg() -> None:
+    """Point F5-TTS's inference code at SoundfileTorchaudio. Safe to call again."""
+    from f5_tts.infer import utils_infer
+
+    if not isinstance(utils_infer.torchaudio, SoundfileTorchaudio):
+        utils_infer.torchaudio = SoundfileTorchaudio(utils_infer.torchaudio)
 
 
 class F5TtsEngine(VoiceEngine):
@@ -83,6 +128,7 @@ class F5TtsEngine(VoiceEngine):
         outputPath: Path,
         context: JobContext,
     ) -> None:
+        readClipsWithoutFfmpeg()
         context.report(tr("Speaking..."))
         self.model.infer(
             ref_file=str(profile.folder / profile.engineData["referenceFile"]),

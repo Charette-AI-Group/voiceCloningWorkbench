@@ -29,6 +29,9 @@ logger = logging.getLogger(__name__)
 
 terminalProgram = "powershell.exe"
 pipPrefix = "pip "
+# Between the pip commands of an install that takes more than one. It is also
+# how PowerShell separates commands, so the text shown can be run as it is.
+stepSeparator = "; "
 # PowerShell accepts each of these as a single quote; doubling one escapes it.
 singleQuotes = "'‘’‚‛"
 
@@ -63,6 +66,27 @@ def pipInvocation(installCommand: str, python: Path) -> str:
     return f"& {quoted(str(python))} -m pip {installCommand.removeprefix(pipPrefix)}"
 
 
+def installSteps(installCommand: str) -> list[str]:
+    """The pip commands an install runs, in order."""
+    return installCommand.split(stepSeparator)
+
+
+def stepLines(installCommand: str, python: Path) -> list[str]:
+    """Each pip command in turn, shown before it runs; the first that fails stops the rest."""
+    lines = ["$installExit = 0"]
+    for step in installSteps(installCommand):
+        lines += [
+            "if ($installExit -eq 0) {",
+            f"    Write-Host {quoted('> ' + step)}",
+            "    Write-Host ''",
+            f"    {pipInvocation(step, python)}",
+            "    $installExit = $LASTEXITCODE",
+            "    Write-Host ''",
+            "}",
+        ]
+    return lines
+
+
 def terminalScript(
     model: str,
     installCommand: str,
@@ -89,11 +113,7 @@ def terminalScript(
         f"Write-Host {quoted(waiting)}",
         f"Wait-Process -Id {int(appProcessId)} -ErrorAction SilentlyContinue",
         "Write-Host ''",
-        f"Write-Host {quoted('> ' + installCommand)}",
-        "Write-Host ''",
-        pipInvocation(installCommand, python),
-        "$installExit = $LASTEXITCODE",
-        "Write-Host ''",
+        *stepLines(installCommand, python),
         "if ($installExit -eq 0) {",
         f"    Write-Host {quoted(installed)} -ForegroundColor Green",
         "} else {",

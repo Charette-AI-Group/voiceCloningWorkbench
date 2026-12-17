@@ -16,7 +16,7 @@ from voiceCloningWorkBench.services.cloning.voiceCloningService import (
     trainingProblem,
 )
 from voiceCloningWorkBench.services.cloning.voiceLibraryService import VoiceLibrary
-from voiceCloningWorkBench.services.engines import engineRegistry
+from voiceCloningWorkBench.services.engines import engineRegistry, installService
 from voiceCloningWorkBench.services.engines.xttsEngine import xttsInfo
 
 
@@ -154,4 +154,8 @@ def testEveryRealModelNeedsTorchAndAgreesWithItself() -> None:
         assert "torch" in info.modules
         assert info.defaultLanguage in dict(info.languages)
         assert info.minSeconds <= info.recommendedSeconds
-        assert info.installCommand.startswith("pip install ")
+        steps = installService.installSteps(info.installCommand)
+        assert all(step.startswith("pip install ") for step in steps)
+        # Exact versions: a range would bring whatever is newest on the day of the
+        # install, untested with the other models.
+        assert "==" in steps[0], info.engineId

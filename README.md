@@ -41,11 +41,22 @@ The **Choose Model** tab shows what it found: the GPU, and whether this PyTorch 
 
 ### Voice models
 
+Install them in the order listed (see below).
+
 | Model | Install | Languages | Needs | Licence |
 |-------|---------|-----------|-------|---------|
+| Chatterbox Multilingual | `pip install -e ".[chatterbox]"`, then `pip install "transformers>=5.18,<5.21"` | 23 | 5 s minimum, uses the first 10 s | MIT (output is watermarked) |
 | Coqui XTTS-v2 | `pip install -e ".[xtts]"` | 17 | 6 s minimum, 1 min+ best | CPML, non-commercial |
-| Chatterbox Multilingual | `pip install -e ".[chatterbox]"` | 23 | 5 s minimum, uses the first 10 s | MIT (output is watermarked) |
 | F5-TTS v1 | `pip install -e ".[f5tts]"` | English, Chinese | 4 s minimum, uses one 12 s clip | CC BY-NC weights |
+| F5-TTS Québec | `pip install -e ".[f5tts]"` | French, Québec accent | 4 s minimum, uses one 12 s clip | CC BY-NC weights |
+
+F5-TTS Québec is a community checkpoint,
+[tontate/f5-tts-quebec-french-finetune](https://huggingface.co/tontate/f5-tts-quebec-french-finetune):
+the older `F5TTS_Base` architecture, trained further on 12 h of Common Voice clips whose speakers
+gave their accent as Québécois or Canadian. It runs on the same `f5-tts` library as F5-TTS v1.
+Its repository also holds over 16 GB of training checkpoints and data, so
+`services/engines/f5TtsQuebecEngine.py` downloads only `model_quebec_v1.safetensors` and
+`vocab.txt`, from a pinned commit.
 
 Or from the app: **Choose Model > Install Model** closes the app and opens a PowerShell window
 that waits for it to exit, runs the model's `installCommand` (from its `EngineInfo`) with the
@@ -54,16 +65,33 @@ because it loads PyTorch at startup to detect the GPU, and Windows will not let 
 that a running program has loaded. See `services/engines/installService.py`. PyTorch itself is
 still installed by hand, first: a model installed without it brings a CPU-only PyTorch.
 
-Chatterbox needs an environment of its own. It pins `transformers==5.2.0`, while XTTS-v2 is
-installed with 5.18-5.20 (`coqui-tts` itself accepts anything from 4.57, so pip only warns), and
-`gradio==6.8.0`, while F5-TTS needs 6.15 or later. XTTS-v2 and F5-TTS declare no conflict with each
-other. pip installs over a conflict with a warning rather than failing, so the other model breaks
-silently; each model's install note on the Choose Model tab says which ones not to combine. Each model downloads its weights (1.4 to 3 GB) the first time it is used.
+All four models share one environment, installed in the order they are listed. That order was
+tested from a fresh environment: PyTorch, then the app's own install commands for Chatterbox,
+XTTS-v2 and F5-TTS, after which all four learned a voice and spoke, and Whisper heard the right
+words. `engineRegistry.allEngines()` is that order, and `engineRegistry.installFirst()` names the
+model still to install before another: Choose Model greys that other model in the list and
+disables its Install Model until then. A model with the same install command, F5-TTS Québec after
+v1, does not wait for it. Each command names exact versions (`chatterbox-tts==0.1.7`,
+`coqui-tts==0.28.0`, `f5-tts==1.2.0`), so a later install gets the combination that was tested
+rather than whatever is newest; their own dependencies are not pinned.
+
+Chatterbox pins `transformers==5.2.0` and XTTS-v2 needs 5.18-5.20, but Chatterbox runs on 5.20
+(tried: it learns a voice and speaks). So its `installCommand` has two steps,
+`pip install chatterbox-tts==0.1.7; pip install "transformers>=5.18,<5.21"`: `installService` runs
+the steps between `; ` in turn and stops at the first that fails, and PowerShell runs the text as
+shown. Its pins of `safetensors==0.5.3` and `gradio==6.8.0` are as loose in practice, and F5-TTS
+asks for gradio 6.15 or later but uses it only for its own web demo. So pip ends these installs
+with red conflict lines that do not matter. Each model downloads its weights (1.4 to 3 GB) the
+first time it is used.
+Each `EngineInfo.downloads` lists those files, and `services/engines/modelCache.py` looks for them
+in the hub cache, so the loading message and the Choose Model status mention the download only while
+one is still to come.
 
 The `xtts` extra pins three things `coqui-tts` 0.28 gets wrong on its own: it will not import
 without `torchcodec` (PyTorch 2.9+), it imports `six` without declaring it, and speaking crashes
 with `transformers` 5.21 or later. A `transformers` older than 5.18 is flagged too: installing
-Chatterbox brings 5.2.0, and pip allows it because `coqui-tts` accepts anything from 4.57. If any of
+`chatterbox-tts` by itself brings 5.2.0, and pip allows it because `coqui-tts` accepts anything
+from 4.57. If any of
 those drift, the Choose Model and Train Voice tabs say so before anything runs, and Choose Model
 offers **Install Model**, whose command puts `transformers` back in range.
 

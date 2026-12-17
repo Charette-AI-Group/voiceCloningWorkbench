@@ -32,14 +32,17 @@ Redémarrez ensuite l'application.
 ## 2. Un modèle vocal
 
 Sur **2. Choisir le modèle**, sélectionnez un modèle et appuyez sur **Installer le modèle**.
-**Coqui XTTS-v2** est un bon premier choix. L'application vous le demande d'abord, puis se ferme,
-et une fenêtre de terminal exécute la commande d'installation affichée sous le bouton. Une fois
-terminé, la fenêtre indique si l'installation a réussi, et l'application redémarre d'elle-même.
-Voir [Choisir un modèle](choose-a-model.md#installer-un-modèle) pour en savoir plus.
+L'application vous le demande d'abord, puis se ferme, et une fenêtre de terminal exécute la
+commande d'installation affichée sous le bouton. Une fois terminé, la fenêtre indique si
+l'installation a réussi, et l'application redémarre d'elle-même. Voir
+[Choisir un modèle](choose-a-model.md#installer-un-modèle) pour en savoir plus.
 
-Chatterbox ne peut pas être installé avec Coqui XTTS-v2 ni avec F5-TTS : il a besoin d'autres
-versions des bibliothèques qu'ils partagent. Ne l'installez que dans un environnement qui n'a ni
-l'un ni l'autre.
+Les quatre modèles partagent un même environnement, et chaque installation modifie des
+bibliothèques qu'utilisent les autres. Ils ont été testés ensemble installés dans l'ordre de la
+liste : **Chatterbox Multilingual**, puis **Coqui XTTS-v2**, puis **F5-TTS** (v1 et Québec
+s'installent ensemble). L'onglet les propose donc dans cet ordre : au départ, seul Chatterbox peut
+être installé, et les modèles en dessous restent gris jusqu'à leur tour. pip affiche des conflits
+de versions en rouge avant la ligne verte ; vous pouvez les ignorer.
 
 Les fichiers du modèle (1,4 à 3 Go) se téléchargent la première fois que vous entraînez ou faites
 parler une voix avec lui : la première utilisation prend donc quelques minutes.

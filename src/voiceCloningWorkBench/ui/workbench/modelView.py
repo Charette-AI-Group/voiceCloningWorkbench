@@ -6,7 +6,7 @@ from collections.abc import Callable, Sequence
 from html import escape
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QCloseEvent
+from PySide6.QtGui import QCloseEvent, QPalette, QShowEvent
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from voiceCloningWorkBench.models.hardware import ComputeDevice, HardwareInfo, cpuDeviceId
 from voiceCloningWorkBench.services.cloning import workbenchSettings
+from voiceCloningWorkBench.services.engines import engineRegistry, modelCache
 from voiceCloningWorkBench.services.engines.voiceEngine import VoiceEngine
 from voiceCloningWorkBench.services.hardware.hardwareService import describeDevice
 from voiceCloningWorkBench.services.hardware.hardwareWorker import HardwareWorker
@@ -173,14 +174,31 @@ class ModelView(ReportingView):
             installed = tr("Installed") if engine.isInstalled() else tr("Not Installed")
             item = QListWidgetItem(f"{engine.info.displayName}\n{installed}")
             item.setData(Qt.ItemDataRole.UserRole, engine.info.engineId)
+            if self.installFirst(engine):
+                # Grey, but still selectable, so its details and the reason can be read.
+                item.setForeground(
+                    self.palette().brush(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text)
+                )
             self.engineList.addItem(item)
         ids = [engine.info.engineId for engine in self.engines]
         self.engineList.setCurrentRow(ids.index(savedId) if savedId in ids else 0)
         self.engineList.blockSignals(False)
         self.showEngine(self.selectedEngine())
 
+    def installFirst(self, engine: VoiceEngine) -> VoiceEngine | None:
+        """The model to install before this one, if this one is not installed yet."""
+        if not [module for module in engine.missingModules() if module != "torch"]:
+            return None
+        return engineRegistry.installFirst(engine, self.engines)
+
     def selectedEngine(self) -> VoiceEngine:
         return self.engines[max(0, self.engineList.currentRow())]
+
+    def showEvent(self, event: QShowEvent) -> None:
+        # A model used for the first time since this tab was last shown is now downloaded.
+        super().showEvent(event)
+        if self.engines:
+            self.showInstallState(self.selectedEngine())
 
     def onEngineChanged(self) -> None:
         engine = self.selectedEngine()
@@ -218,9 +236,12 @@ class ModelView(ReportingView):
         missing = engine.missingModules()
         setupProblem = engine.setupProblem() if not missing else None
         needsTorch = "torch" in missing
+        first = self.installFirst(engine)
         if setupProblem:
             # The model's own command pins what it needs, so installing fixes it.
             status = tr("Installed, but not usable yet. {problem}").format(problem=setupProblem)
+        elif not missing and modelCache.isDownloaded(info):
+            status = tr("Installed and downloaded.")
         elif not missing:
             status = tr("Installed. {note}").format(note=tr(info.downloadNote))
         elif missing == ["torch"]:
@@ -235,12 +256,17 @@ class ModelView(ReportingView):
                 "first, as shown under Hardware below, and restart the app. Then install the "
                 "model here."
             )
+        elif first:
+            status = tr(
+                "Not installed yet. Install {model} first: the models install one after the "
+                "other, in the order listed, which is the order they were tested in together."
+            ).format(model=first.info.displayName)
         else:
             status = tr("Not installed yet.")
         self.statusLabel.setText(status)
         offerInstall = bool(setupProblem) or (bool(missing) and missing != ["torch"])
         self.installPanel.setVisible(offerInstall)
-        self.installButton.setEnabled(offerInstall and not needsTorch)
+        self.installButton.setEnabled(offerInstall and not needsTorch and not first)
         self.installExplanationLabel.setText(
             self.installExplanation(info.displayName, info.installCommand)
         )

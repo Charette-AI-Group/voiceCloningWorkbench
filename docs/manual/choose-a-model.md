@@ -9,9 +9,16 @@ it speaks, how much recording it needs, its licence, and the command that instal
 
 | Model | Strengths | Licence |
 |-------|-----------|---------|
-| **Coqui XTTS-v2** | 17 languages; learns from all your takes | Non-commercial use only. Tick **I Agree To This Model's License** before it can download. |
 | **Chatterbox Multilingual** | 23 languages; expressive | MIT. Everything it says carries an inaudible watermark marking it as AI-generated. |
+| **Coqui XTTS-v2** | 17 languages; learns from all your takes | Non-commercial use only. Tick **I Agree To This Model's License** before it can download. |
 | **F5-TTS v1** | Very natural English and Chinese | Non-commercial use only. Also downloads Whisper to transcribe your clip. |
+| **F5-TTS Québec** | French with a Québec accent | Non-commercial use only. Also downloads Whisper to transcribe your clip. |
+
+**F5-TTS Québec** is F5-TTS trained further on 12 hours of Québécois French, so the voice it
+clones speaks with a Québec accent. It speaks French only. Write numbers out in words
+(*quatre-vingt-dix-sept*, not *97*): it says them more reliably. It was shared on Hugging Face by an
+independent author, not by the makers of F5-TTS. It runs on the same library as **F5-TTS v1**, so
+installing one installs both.
 
 Your choice is remembered next time.
 
@@ -22,6 +29,19 @@ written under it. Press it, and the app asks first, then closes. A terminal wind
 command, in the app's own Python environment; the download can take several minutes. When it is
 over, the window says whether the install worked, and the app starts again by itself. Press Enter
 to close the window.
+
+The models install one after the other, in the order listed, which is the order they were tested
+in together. A model whose turn has not come is grey in the list: select it, and its status names
+the model to install first, and its **Install Model** button is unavailable. Installing that model
+makes the next one available.
+
+Before that last line, pip may print version conflicts in red, starting with *ERROR: pip's
+dependency resolver*. They are known and harmless: the models work with the versions installed.
+If one ever does not, its status on this tab says so and what to do.
+
+A model's files download from the internet the first time you train or speak with it, and stay in
+the `Models` folder. They do not download again: the status then reads *Installed and downloaded.*,
+and loading the model takes seconds rather than minutes.
 
 The app closes because Windows does not let an install replace files that a running program is
 using. If PyTorch is missing, the button is greyed out: install PyTorch first (see

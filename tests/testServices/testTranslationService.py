@@ -9,6 +9,7 @@ from voiceCloningWorkBench import appConfig
 from voiceCloningWorkBench.models.hardware import ComputeDevice, DeviceKind
 from voiceCloningWorkBench.services import restartService, settingsService, translationService
 from voiceCloningWorkBench.services.engines.f5TtsEngine import f5TtsInfo
+from voiceCloningWorkBench.services.engines.f5TtsQuebecEngine import f5TtsQuebecInfo
 from voiceCloningWorkBench.services.engines.xttsEngine import xttsInfo
 from voiceCloningWorkBench.services.hardware.hardwareService import describeDevice
 from voiceCloningWorkBench.services.translationService import formatDecimal, tr, trNoop
@@ -125,6 +126,8 @@ def testThePassageIsOnlyWhatToReadAloud(language: str) -> None:
 
 def testAFrenchInterfaceStartsModelsInFrenchWhenTheySpeakIt() -> None:
     assert preferredLanguage(xttsInfo) == "en"
+    # F5-TTS Québec speaks only French, whatever the interface language.
+    assert preferredLanguage(f5TtsQuebecInfo) == "fr"
 
     translationService.setLanguage("fr")
 
@@ -152,3 +155,4 @@ def testTheRestartKeepsTheInterpreterItHas(tmp_path) -> None:
     program, _arguments = restartService.relaunchCommand(str(python))
 
     assert program == str(python)
+

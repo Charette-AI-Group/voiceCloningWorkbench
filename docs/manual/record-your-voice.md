@@ -42,7 +42,7 @@ volume.
 |-------|---------|------|
 | Coqui XTTS-v2 | 6 seconds | 1 minute or more, in several takes |
 | Chatterbox | 5 seconds | 15 seconds; it uses only the first 10 |
-| F5-TTS | 4 seconds | 12 seconds; it uses one clip of up to 12 |
+| F5-TTS (v1 and Québec) | 4 seconds | 12 seconds; it uses one clip of up to 12 |
 
 Silence at the start and end of each take is trimmed automatically before training.
 

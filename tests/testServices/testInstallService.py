@@ -16,7 +16,7 @@ from voiceCloningWorkBench.services.engines import engineRegistry, installServic
 
 python = Path(r"C:\env\Scripts\python.exe")
 relaunch = (r"C:\env\Scripts\pythonw.exe", ["-m", "voiceCloningWorkBench.main"])
-xttsCommand = 'pip install "coqui-tts[codec]" six "transformers>=5.18,<5.21"'
+xttsCommand = 'pip install "coqui-tts[codec]==0.28.0" six "transformers>=5.18,<5.21"'
 
 
 def script(command: str = xttsCommand, model: str = "Coqui XTTS-v2") -> str:
@@ -52,7 +52,7 @@ def testTheCommandShownIsTheOneRunWithTheAppsOwnPython() -> None:
     """Into the app's environment, whether or not anything is activated."""
     assert installService.pipInvocation(xttsCommand, python) == (
         r"& 'C:\env\Scripts\python.exe' -m pip install "
-        '"coqui-tts[codec]" six "transformers>=5.18,<5.21"'
+        '"coqui-tts[codec]==0.28.0" six "transformers>=5.18,<5.21"'
     )
 
 
@@ -61,14 +61,32 @@ def testTheTerminalWaitsForTheAppInstallsThenStartsItAgain() -> None:
     lines = script().splitlines()
     position = {
         step: next(i for i, line in enumerate(lines) if line.startswith(step))
-        for step in ("Wait-Process -Id 4242", "& ", "Start-Process", "Read-Host", "exit")
+        for step in ("Wait-Process -Id 4242", "    & ", "Start-Process", "Read-Host", "exit")
     }
 
     assert list(position.values()) == sorted(position.values())
     assert r"Start-Process -FilePath 'C:\env\Scripts\pythonw.exe'" in script()
     assert "-ArgumentList '-m', 'voiceCloningWorkBench.main'" in script()
-    assert "$installExit = $LASTEXITCODE" in lines
-    assert "Write-Host '> " + xttsCommand + "'" in lines
+    assert "    $installExit = $LASTEXITCODE" in lines
+    assert "    Write-Host '> " + xttsCommand + "'" in lines
+
+
+def testAnInstallOfSeveralStepsRunsThemInTurnAndStopsAtAFailure() -> None:
+    command = 'pip install chatterbox-tts; pip install "transformers>=5.18,<5.21"'
+    lines = script(command, "Chatterbox").splitlines()
+    first = lines.index("    & 'C:\\env\\Scripts\\python.exe' -m pip install chatterbox-tts")
+    second = lines.index(
+        "    & 'C:\\env\\Scripts\\python.exe' -m pip install \"transformers>=5.18,<5.21\""
+    )
+
+    assert first < second
+    assert lines[first - 3 : first] == [
+        "if ($installExit -eq 0) {",
+        "    Write-Host '> pip install chatterbox-tts'",
+        "    Write-Host ''",
+    ]
+    assert lines[second - 3] == "if ($installExit -eq 0) {"
+    assert lines.count("    $installExit = $LASTEXITCODE") == 2
 
 
 def testTheTerminalSpeaksTheInterfaceLanguage() -> None:

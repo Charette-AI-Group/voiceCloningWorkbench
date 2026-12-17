@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QByteArray, QRect, QSize, Qt, QTimer
+from PySide6.QtCore import QByteArray, QPoint, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QKeySequence
 from PySide6.QtWidgets import QApplication
 
@@ -45,7 +45,7 @@ def testTheModelTabFeedsTheTrainTab(qtbot) -> None:
 
     assert mainWindow.trainView.deviceId == "cuda:0"
     assert mainWindow.speakView.deviceId == "cuda:0"
-    assert "Coqui XTTS-v2" in mainWindow.trainView.summaryLabel.text()
+    assert "Chatterbox Multilingual" in mainWindow.trainView.summaryLabel.text()
     assert "Test GPU" in mainWindow.trainView.summaryLabel.text()
 
 
@@ -403,8 +403,11 @@ def testTheWindowReopensWhereItWasClosed(qtbot) -> None:
     qtbot.addWidget(first)
     first.show()
     qtbot.waitExposed(first)
-    first.setGeometry(QRect(160, 140, 900, 640))
-    qtbot.waitUntil(lambda: first.geometry().size() == QSize(900, 640))
+    # Above the window's minimum, which grows with what the tabs show: a model's
+    # repair instructions on Choose Model made it taller than 640 here once.
+    size = first.minimumSizeHint().expandedTo(QSize(900, 640)) + QSize(20, 20)
+    first.setGeometry(QRect(QPoint(160, 140), size))
+    qtbot.waitUntil(lambda: first.geometry().size() == size)
     expected = first.geometry()
     first.close()
 

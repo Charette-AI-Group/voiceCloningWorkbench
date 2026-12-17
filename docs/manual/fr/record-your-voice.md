@@ -46,7 +46,7 @@ microphone que pousser le volume.
 |--------|---------|-------|
 | Coqui XTTS-v2 | 6 secondes | 1 minute ou plus, en plusieurs prises |
 | Chatterbox | 5 secondes | 15 secondes ; il n'utilise que les 10 premières |
-| F5-TTS | 4 secondes | 12 secondes ; il utilise un seul extrait de 12 secondes au plus |
+| F5-TTS (v1 et Québec) | 4 secondes | 12 secondes ; il utilise un seul extrait de 12 secondes au plus |
 
 Le silence au début et à la fin de chaque prise est supprimé automatiquement avant l'entraînement.
 
