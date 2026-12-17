@@ -8,7 +8,7 @@ from pathlib import Path
 from PySide6.QtCore import QStandardPaths
 
 appName = "Voice Cloning Workbench"
-appVersion = "0.1.0"
+appVersion = "0.9.0"
 organizationName = "Charette-AI-Group"
 
 # Help > About contents
