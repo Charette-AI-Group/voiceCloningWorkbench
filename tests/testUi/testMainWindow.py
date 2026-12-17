@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from PySide6.QtCore import QByteArray, QPoint, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QKeySequence
 from PySide6.QtWidgets import QApplication
@@ -406,7 +407,19 @@ def testTheWindowReopensWhereItWasClosed(qtbot) -> None:
     # Above the window's minimum, which grows with what the tabs show: a model's
     # repair instructions on Choose Model made it taller than 640 here once.
     size = first.minimumSizeHint().expandedTo(QSize(900, 640)) + QSize(20, 20)
-    first.setGeometry(QRect(QPoint(160, 140), size))
+    # Inside the screen, with room for the frame and title bar: Qt moves and
+    # shrinks a restored window that would not fit, which is the business of the
+    # missing-monitor test below. Qt's offscreen screen is 800 wide unless told
+    # otherwise, narrower than this window; the workflow tells it otherwise.
+    available = first.screen().availableGeometry()
+    room = available.size() - size - QSize(80, 80)
+    if room.width() < 0 or room.height() < 0:
+        pytest.skip(
+            f"a {available.width()}x{available.height()} screen cannot hold a "
+            f"{size.width()}x{size.height()} window without Qt moving it"
+        )
+    offset = QPoint(40 + min(120, room.width()), 40 + min(100, room.height()))
+    first.setGeometry(QRect(available.topLeft() + offset, size))
     qtbot.waitUntil(lambda: first.geometry().size() == size)
     expected = first.geometry()
     first.close()

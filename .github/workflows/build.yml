@@ -41,8 +41,11 @@ jobs:
     runs-on: windows-latest
     env:
       # No display on a runner, and the suite skips the handful of checks
-      # that need one rather than failing them.
-      QT_QPA_PLATFORM: offscreen
+      # that need one rather than failing them. Qt's offscreen screen is
+      # 800 wide unless given a size, narrower than the main window, so the
+      # window-position tests would only skip there. Relative: Qt splits
+      # these options on colons, so a drive letter would end the path.
+      QT_QPA_PLATFORM: offscreen:configfile=tests/offscreenScreen.json
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
