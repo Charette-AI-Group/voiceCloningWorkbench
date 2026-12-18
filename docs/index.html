@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Voice Cloning Workbench — Hear Your Own Voice Say Anything You Type</title>
+  <meta name="description"
+    content="Voice Cloning Workbench records your voice, trains an AI voice clone on your own PC and lets you hear it say anything you type. Chatterbox, Coqui XTTS-v2 and F5-TTS, with a Québec French model. Free for Windows.">
+  <meta name="author" content="Charette AI Group">
+  <link rel="icon" href="img/icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <nav class="siteNav">
+    <div class="wrap">
+      <a class="brand" href="#top"><img src="img/icon.png" alt=""><span class="brandName">Voice Cloning Workbench</span></a>
+      <div class="navLinks">
+        <a href="#purpose">Why</a>
+        <a href="#quickstart">Quick start</a>
+        <a href="#manual">Manual</a>
+        <a href="#responsible">Responsible use</a>
+        <a class="btnSmall" href="#download">Download</a>
+        <a class="btnSmall btnDonate" href="https://www.paypal.com/donate/?hosted_button_id=FEM4WLD7LHY36"
+          target="_blank" rel="noopener">Donate</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ------------------------------------------------------------ hero -->
+  <header class="hero" id="top">
+    <div class="wrap heroGrid">
+      <div class="heroText">
+        <img class="heroIcon" src="img/icon.png" alt="Voice Cloning Workbench icon">
+        <h1>Hear your own voice say anything you type.</h1>
+        <p class="heroLead">Voice Cloning Workbench records a couple of minutes of you reading aloud,
+          teaches an AI voice model what you sound like, and then speaks any text in your voice &mdash;
+          all on your own PC. Four AI voice models in one app, including one that speaks French with a
+          Québec accent.</p>
+        <div class="btnRow">
+          <a class="btn btnPrimary" href="#download">Download free</a>
+          <a class="btn btnGhost" href="#manual">Read the manual</a>
+        </div>
+        <p class="fineprint">Version 0.9.1 &middot; Windows 10 and 11 &middot; installer or portable folder
+          &middot; English and French &middot; your recordings never leave your computer</p>
+      </div>
+      <div class="heroShotWrap">
+        <img class="heroShot" src="img/testTab.png"
+          alt="The Test Voice tab: a cloned voice chosen, text to speak, and a list of spoken samples from three voices and three models">
+      </div>
+    </div>
+  </header>
+
+  <!-- --------------------------------------------------------- purpose -->
+  <section class="band" id="purpose">
+    <div class="wrap">
+      <div class="bandHead">
+        <h2>Why clone your own voice?</h2>
+        <p>Recording your voice is slow: every fluffed word means another take. A cloned voice turns
+          speaking into typing.</p>
+      </div>
+
+      <p style="max-width:760px">Modern voice models need very little to go on. From a few seconds to a
+        couple of minutes of you reading, they work out the pitch, timbre and manner of your voice, and
+        can then read any text in it. Voice Cloning Workbench puts four of those models behind one
+        simple, step-by-step window: record, choose a model, train, and listen.</p>
+
+      <p style="max-width:760px">Everything runs on your own machine. There is no account, no cloud
+        service and no subscription: your recordings, your trained voices and everything they say stay in
+        your Documents folder. An NVIDIA graphics card makes it fast; without one, it still works on the
+        processor, only slower.</p>
+
+      <h3>What people use it for</h3>
+      <div class="cards">
+        <div class="card">
+          <h3>Narration in your own voice</h3>
+          <p>Voice-overs for videos, slides and tutorials. Change a sentence by retyping it, not by
+            recording the whole take again.</p>
+        </div>
+        <div class="card">
+          <h3>Your voice in another language</h3>
+          <p>Coqui XTTS-v2 and Chatterbox can speak the other languages they know in your voice. Hear
+            what your Spanish or German could sound like.</p>
+        </div>
+        <div class="card">
+          <h3>French with a Québec accent</h3>
+          <p>F5-TTS Québec was trained further on Québécois French, so the voice it clones speaks with a
+            Québec accent, not a Parisian one.</p>
+        </div>
+        <div class="card">
+          <h3>Comparing voice models</h3>
+          <p>Train the same recordings on several models and play their samples one after the other.
+            Describe each one, and keep the best in Favorite Samples.</p>
+        </div>
+        <div class="card">
+          <h3>Keeping a record of your voice</h3>
+          <p>Your takes and the voices trained from them are ordinary files on your disk. Copy them,
+            back them up, and train them again on a better model later.</p>
+        </div>
+        <div class="card">
+          <h3>Learning how voice cloning works</h3>
+          <p>See what six seconds of audio gets you, and what two minutes does, on your own hardware,
+            with every step of the training shown as it happens.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------ quick start -->
+  <section class="band alt" id="quickstart">
+    <div class="wrap">
+      <div class="bandHead">
+        <h2>Quick start</h2>
+        <p>From download to hearing your cloned voice. The one-time setup takes a while, because the AI
+          libraries are large; after that, a new voice takes a few minutes.</p>
+      </div>
+      <div class="quickGrid">
+        <div>
+          <ol class="steps">
+            <li>Download and install the app. It brings its own Python, so there is nothing else to install
+              first.</li>
+            <li>On <strong>2. Choose Model</strong>, press <strong>Install PyTorch</strong> in the banner
+              at the top. The app restarts once it is done.</li>
+            <li>Install the models with <strong>Install Model</strong>, one after the other in the order
+              listed: Chatterbox, then Coqui XTTS-v2, then F5-TTS. Each install restarts the app.</li>
+            <li>On <strong>1. Record Voice</strong>, set <strong>Record For</strong> to 2 minutes, press
+              <strong>Record</strong>, and read the text on screen aloud.</li>
+            <li>Back on <strong>2. Choose Model</strong>, choose <strong>Coqui XTTS-v2</strong>, tick its
+              licence agreement, and choose the GPU.</li>
+            <li>On <strong>3. Train Voice</strong>, name the voice and press <strong>Train Voice</strong>.</li>
+            <li>On <strong>4. Test Voice</strong>, type something and press <strong>Speak</strong>
+              (<kbd>Ctrl</kbd>+<kbd>Enter</kbd>).</li>
+          </ol>
+          <div class="note">
+            <p><strong>Only clone your own voice</strong>, or the voice of someone who has agreed to it.
+              See <a href="#responsible">Responsible use</a>.</p>
+          </div>
+        </div>
+        <div>
+          <img class="heroShot" src="img/workflow.gif"
+            alt="Animation: recording a take with the level meter in the green, choosing Coqui XTTS-v2, training a voice step by step, then speaking a new sample">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------------------------------------------------------- manual -->
+  <section class="band" id="manual">
+    <div class="wrap">
+      <div class="bandHead">
+        <h2>User manual</h2>
+        <p>Everything the app does, in the order you are likely to need it. The four tabs run left to
+          right, one step each. <a
+            href="https://github.com/Charette-AI-Group/voiceCloningWorkbench/blob/main/docs/manual/fr/README.md">Ce
+            manuel en français</a>.</p>
+      </div>
+
+      <div class="manualGrid">
+        <nav class="toc">
+          <strong>Contents</strong>
+          <ol>
+            <li><a href="#installing">1. Installing</a></li>
+            <li><a href="#setup">2. PyTorch and the models</a></li>
+            <li><a href="#recording">3. Recording your voice</a></li>
+            <li><a href="#models">4. Choosing a model</a></li>
+            <li><a href="#training">5. Training a voice</a></li>
+            <li><a href="#testing">6. Testing your voice</a></li>
+            <li><a href="#files">7. Where your files are</a></li>
+            <li><a href="#appearance">8. Language, theme and window</a></li>
+            <li><a href="#troubleshooting">9. Troubleshooting</a></li>
+          </ol>
+        </nav>
+
+        <div class="manualBody">
+
+          <!-- 1 -->
+          <section id="installing">
+            <h2>1. Installing</h2>
+            <p>Voice Cloning Workbench runs on Windows 10 and 11. There are two downloads of the same app
+              &mdash; pick whichever suits you:</p>
+            <ul>
+              <li><code>voiceCloningWorkbenchSetup-<i>version</i>.exe</code> installs it for your Windows
+                account and adds it to the Start menu. It asks for no administrator rights. To upgrade,
+                run the newer installer: it replaces the app and keeps PyTorch and the models you
+                installed.</li>
+              <li><code>VoiceCloningWorkbench-<i>version</i>-portable.zip</code> is the same app as a
+                folder. Unzip it somewhere you can write to, such as Documents, and run
+                <code>VoiceCloningWorkbench.exe</code> in it. Not in Program Files: PyTorch and the
+                voice models install into that folder.</li>
+            </ul>
+            <p>Both bring their own copy of Python. Neither is code-signed, so the first time Windows may
+              say it protected your PC: choose <strong>More info</strong>, then <strong>Run
+              anyway</strong>.</p>
+            <p>The app opens and records straight away. To train a voice and hear it, it also needs
+              <strong>PyTorch</strong>, the library the AI models run on, and at least one
+              <strong>voice model</strong>. Both install from inside the app; allow several gigabytes of
+              disk space for them.</p>
+          </section>
+
+          <!-- 2 -->
+          <section id="setup">
+            <h2>2. PyTorch and the models</h2>
+            <p>Every voice model runs on PyTorch, so it comes first, once, for all of them. While it is
+              missing, a banner across the top of <strong>2. Choose Model</strong> says so, and every
+              model's <strong>Install Model</strong> button is greyed out.</p>
+
+            <figure>
+              <a href="img/freshInstall.png" title="Open full size"><img src="img/freshInstall.png"
+                alt="The Choose Model tab on a fresh install: a banner saying Install PyTorch First, and every model not installed"></a>
+              <figcaption>A fresh install: PyTorch first, then the models, in the order listed.</figcaption>
+            </figure>
+
+            <p>Press <strong>Install PyTorch</strong>, in the banner or beside the greyed
+              <strong>Install Model</strong>. It installs the right build for this computer: the GPU build
+              if it has an NVIDIA graphics card, where training and speaking are many times faster,
+              otherwise the CPU build. The app asks first, then closes, and a terminal window runs the
+              install &mdash; a download of several gigabytes for the GPU build. When it is over, the app
+              starts again by itself.</p>
+
+            <h3>Installing a model</h3>
+            <p>Select a model and press <strong>Install Model</strong>. The command it runs is written
+              under the button. As with PyTorch, the app closes, a terminal window runs the install in the
+              app's own Python, and the app starts again when it is done; the window says whether the
+              install worked. Press <kbd>Enter</kbd> to close it.</p>
+            <p>The models share one environment, and each install changes libraries the others use. They
+              were tested together installed in the order they are listed &mdash; <strong>Chatterbox
+              Multilingual</strong>, then <strong>Coqui XTTS-v2</strong>, then <strong>F5-TTS</strong>
+              (v1 and Québec are one install) &mdash; so the tab offers them in that order. A model whose
+              turn has not come is grey, and its status names the one to install first.</p>
+            <div class="note">
+              <p><strong>Red lines in the install window are normal.</strong> Before the final line, pip
+                may print version conflicts in red, starting with <em>ERROR: pip's dependency
+                resolver</em>. They are known and harmless: the models work with the versions installed.
+                If one ever does not, its status on the tab says so and what to do.</p>
+            </div>
+            <p>A model's own files (1.4 to 3&nbsp;GB) download the first time you train or speak with it,
+              so that first run takes a few minutes. They are kept, and do not download again.</p>
+            <p>When PyTorch is installed but cannot use the NVIDIA card, there is no banner and the models
+              still work, on the processor. <strong>Install PyTorch</strong> is then under
+              <strong>Hardware For Training And Speaking</strong>, and replaces it with the GPU build.</p>
+          </section>
+
+          <!-- 3 -->
+          <section id="recording">
+            <h2>3. Recording your voice</h2>
+            <p>Tab <strong>1. Record Voice</strong>.</p>
+
+            <figure>
+              <a href="img/recordTab.png" title="Open full size"><img src="img/recordTab.png"
+                alt="The Record Voice tab during a take: the level meter in the green band, Good Level, and the text to read aloud"></a>
+              <figcaption>A take in progress: the meter in the green band says the level is right.</figcaption>
+            </figure>
+
+            <ol>
+              <li>Choose your microphone. Press <strong>Refresh</strong> if you plugged one in after
+                starting the app.</li>
+              <li>Set the volume: press <strong>Check Level</strong> and read a few lines aloud, at the
+                distance you will record from. Move <strong>Volume</strong> until the advice under the
+                meter says <strong>Good Level</strong>, then press <strong>Stop Checking</strong>. Nothing
+                is recorded while you check.</li>
+              <li>Set <strong>Record For</strong>: a number, and <strong>Seconds</strong> or
+                <strong>Minutes</strong>.</li>
+              <li>Press <strong>Record</strong> and read the text under <strong>Read This Aloud</strong>.
+                The meter goes on showing how loud you are, and you can still move
+                <strong>Volume</strong>.</li>
+              <li>Recording stops by itself at the length you chose. <strong>Stop</strong> ends it early;
+                what you said so far is kept.</li>
+            </ol>
+            <p>Each take appears under <strong>Your Recordings</strong> with its length. Select one and
+              press <strong>Play</strong> (or double-click it) to listen, or <strong>Delete</strong> to
+              remove it.</p>
+
+            <h3>Setting the volume</h3>
+            <p>The meter runs from &minus;60&nbsp;dB, silence, to 0&nbsp;dB, the loudest a recording can
+              hold. The loudest moments of your speech should reach the green band, between &minus;24 and
+              &minus;3&nbsp;dB.</p>
+            <div class="tableScroll">
+              <table>
+                <tr><th>Under the meter</th><th>What to do</th></tr>
+                <tr><td><strong>Good Level</strong></td><td>Nothing: you are ready to record.</td></tr>
+                <tr>
+                  <td><strong>Too Quiet - Raise the Volume</strong></td>
+                  <td>Move <strong>Volume</strong> to the right, or come a little closer. A quiet take is
+                    lost in the room's hiss.</td>
+                </tr>
+                <tr>
+                  <td><strong>Too Loud - Lower the Volume</strong></td>
+                  <td>Move <strong>Volume</strong> to the left, or move back. Past 0&nbsp;dB the sound is
+                    cut off, and a harsh take makes a harsh voice.</td>
+                </tr>
+                <tr>
+                  <td><strong>Waiting for Your Voice</strong></td>
+                  <td>Speak: the meter hears almost nothing.</td>
+                </tr>
+              </table>
+            </div>
+            <p><strong>Volume</strong> changes only what this app records, and is remembered for each
+              microphone. If the meter stays low with it at the far right, raise the microphone in
+              Windows: <strong>Settings &gt; System &gt; Sound</strong>, choose the microphone, then
+              <strong>Input volume</strong>.</p>
+
+            <h3>How much to record</h3>
+            <div class="tableScroll">
+              <table>
+                <tr><th>Model</th><th>Minimum</th><th>Best</th></tr>
+                <tr><td class="modelName">Coqui XTTS-v2</td><td>6 seconds</td>
+                  <td>1 minute or more, in several takes</td></tr>
+                <tr><td class="modelName">Chatterbox</td><td>5 seconds</td>
+                  <td>15 seconds; it uses only the first 10</td></tr>
+                <tr><td class="modelName">F5-TTS (v1 and Québec)</td><td>4 seconds</td>
+                  <td>12 seconds; it uses one clip of up to 12</td></tr>
+              </table>
+            </div>
+            <p>Silence at the start and end of each take is trimmed automatically before training.</p>
+
+            <h3>Tips for a good clone</h3>
+            <ul>
+              <li>A quiet room with soft furnishings. Echo and background noise get cloned too.</li>
+              <li>Keep the same distance from the microphone, about a hand's width.</li>
+              <li>Speak naturally, with expression. A flat read gives a flat voice.</li>
+              <li>For Chatterbox, make your best take the first one: it listens only to the first 10
+                seconds.</li>
+            </ul>
+          </section>
+
+          <!-- 4 -->
+          <section id="models">
+            <h2>4. Choosing a model</h2>
+            <p>Tab <strong>2. Choose Model</strong>. The list on the left shows each model and whether it
+              is installed; select one to see the languages it speaks, how much recording it needs, its
+              licence, and the command that installs it.</p>
+
+            <figure>
+              <a href="img/modelTab.png" title="Open full size"><img src="img/modelTab.png"
+                alt="The Choose Model tab with F5-TTS Québec selected, and the GPU chosen under Hardware For Training And Speaking"></a>
+              <figcaption>Four models, and the hardware they run on.</figcaption>
+            </figure>
+
+            <div class="tableScroll">
+              <table>
+                <tr><th>Model</th><th>Strengths</th><th>Licence</th></tr>
+                <tr>
+                  <td class="modelName"><strong>Chatterbox Multilingual</strong></td>
+                  <td>23 languages; expressive</td>
+                  <td>MIT. Everything it says carries an inaudible watermark marking it as
+                    AI-generated.</td>
+                </tr>
+                <tr>
+                  <td class="modelName"><strong>Coqui XTTS-v2</strong></td>
+                  <td>17 languages; learns from all your takes</td>
+                  <td>Non-commercial use only. Tick <strong>I Agree To This Model's License</strong> before
+                    it can download.</td>
+                </tr>
+                <tr>
+                  <td class="modelName"><strong>F5-TTS v1</strong></td>
+                  <td>Very natural English and Chinese</td>
+                  <td>Non-commercial use only. Also downloads Whisper to write down what you said.</td>
+                </tr>
+                <tr>
+                  <td class="modelName"><strong>F5-TTS Québec</strong></td>
+                  <td>French with a Québec accent</td>
+                  <td>Non-commercial use only. Also downloads Whisper.</td>
+                </tr>
+              </table>
+            </div>
+
+            <h3>F5-TTS Québec</h3>
+            <p>F5-TTS trained further on 12 hours of Québécois French, so the voice it clones speaks with a
+              Québec accent. It speaks French only. Write numbers out in words
+              (<em>quatre-vingt-dix-sept</em>, not <em>97</em>): it says them more reliably. It was shared
+              on <a href="https://huggingface.co/tontate/f5-tts-quebec-french-finetune">Hugging Face</a>
+              by an independent author, not by the makers of F5-TTS, and runs on the same library as
+              F5-TTS v1, so installing one installs both.</p>
+
+            <h3>Hardware for training and speaking</h3>
+            <p>The app finds your processor and any NVIDIA graphics card, and lists them under
+              <strong>Run The Model On</strong>. The GPU is chosen automatically when it can be used;
+              choose the CPU to keep the graphics card free for something else. The choice applies to both
+              training and speaking. <strong>Detect Again</strong> looks again without restarting, for
+              example after a driver update.</p>
+            <p>A GPU shown greyed out with <em>(needs PyTorch with CUDA)</em> is there, but PyTorch was
+              installed without support for it. Press <strong>Install PyTorch</strong> to replace it with
+              the version the GPU needs.</p>
+          </section>
+
+          <!-- 5 -->
+          <section id="training">
+            <h2>5. Training a voice</h2>
+            <p>Tab <strong>3. Train Voice</strong>. The top of the tab shows the model and hardware chosen
+              on <strong>2. Choose Model</strong>.</p>
+
+            <figure>
+              <a href="img/trainTab.png" title="Open full size"><img src="img/trainTab.png"
+                alt="The Train Voice tab: four takes ticked, a voice name, and the training log ending with the voice ready"></a>
+              <figcaption>Each step of the training is shown as it happens.</figcaption>
+            </figure>
+
+            <ol>
+              <li><strong>Voice Name</strong>: what to call this voice, such as <em>My Voice</em>. If one
+                already has this name, the app offers the next free one, such as <em>My Voice 2</em>.</li>
+              <li><strong>Language You Spoke</strong>: the language of your recordings.</li>
+              <li><strong>Recordings To Learn From</strong>: every take is ticked. Untick any you do not
+                want, such as one with a cough in it. The line below says how much you have selected and
+                how much the model needs.</li>
+              <li>Press <strong>Train Voice</strong>.</li>
+            </ol>
+            <p>On a GPU it takes seconds once the model is loaded; on a CPU, a minute or two. The first
+              time, the model downloads first. When the log says the voice is ready, go to
+              <strong>4. Test Voice</strong>: the new voice is already selected there.
+              <strong>Cancel</strong> stops after the current step, and nothing is saved from a cancelled
+              or failed training.</p>
+
+            <h3>What &ldquo;training&rdquo; does</h3>
+            <p>The model listens to your recordings and works out a profile of your voice: its pitch,
+              timbre and way of speaking. That profile is saved with the voice, so speaking with it later
+              is quick. The model itself is not changed, which is why it works from seconds of audio
+              rather than hours. Train as many voices as you like, from different recordings or with
+              different models.</p>
+          </section>
+
+          <!-- 6 -->
+          <section id="testing">
+            <h2>6. Testing your voice</h2>
+            <p>Tab <strong>4. Test Voice</strong>.</p>
+            <ol>
+              <li><strong>Voice</strong>: choose a trained voice. Each is listed with the model that made
+                it, the language you spoke, and when it was trained.</li>
+              <li><strong>Speak In</strong>: the language of the text. Coqui XTTS-v2 and Chatterbox can
+                speak the other languages they know in your voice.</li>
+              <li>Type in <strong>Text To Speak</strong>. Long text is fine: it is split into sentences
+                and spoken in turn.</li>
+              <li>Press <strong>Speak</strong>, or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. The sample plays as
+                soon as it is ready.</li>
+            </ol>
+
+            <h3>Comparing your samples</h3>
+            <p><strong>Spoken Samples</strong> lists every sample, newest first: when it was made, the
+              voice, the model, the language, how long it lasts, your description, and the text it speaks.
+              The ones you kept in Favorite Samples are listed too, marked &#9733;, so a new sample can be
+              heard beside your best one so far. Click a column heading to sort by it.</p>
+            <ul>
+              <li><strong>Play</strong>, or double-click a sample, plays it; <strong>Stop</strong> stops
+                it. Play one, then another, to hear the difference.</li>
+              <li><strong>Description</strong>: type a note, such as &ldquo;British accent&rdquo;, and
+                press <kbd>Enter</kbd>.</li>
+              <li><strong>Use This Text</strong> puts the sample's text back in <strong>Text To
+                Speak</strong>, to say it again with another voice or in another language.</li>
+              <li><strong>Save As...</strong> keeps a copy, in Favorite Samples unless you choose another
+                folder, named after the description.</li>
+              <li><strong>Delete</strong> deletes the sample, after asking.</li>
+            </ul>
+            <p>The details are kept inside each WAV file, so they go with it wherever it is copied. File
+              Explorer shows the description as Title, the voice as Contributing Artists, and the text as
+              Comments.</p>
+            <p><strong>Rename Voice...</strong> gives the selected voice a new name, and
+              <strong>Delete Voice</strong> removes it. Your recordings are kept, so you can train it
+              again.</p>
+          </section>
+
+          <!-- 7 -->
+          <section id="files">
+            <h2>7. Where your files are</h2>
+            <p>Everything the app makes is kept in <code>Documents\Voice Cloning Workbench</code>, in a
+              folder for each kind of file:</p>
+            <div class="tableScroll">
+              <table>
+                <tr><th>Folder</th><th>What is in it</th></tr>
+                <tr><td><code>Original Voices</code></td>
+                  <td>Your takes: recordings of your own voice, which voices are cloned from</td></tr>
+                <tr><td><code>Cloned Voices</code></td><td>One folder for each voice you have trained</td></tr>
+                <tr><td><code>Generated Samples</code></td><td>Everything the app has spoken, kept by itself</td></tr>
+                <tr><td><code>Favorite Samples</code></td><td>The samples you keep, with Save As...</td></tr>
+                <tr><td><code>Models</code></td><td>The AI models the app has downloaded (1.4 to 3&nbsp;GB each)</td></tr>
+              </table>
+            </div>
+            <p><strong>Options &gt; File Locations</strong> keeps any of them somewhere else, such as on a
+              bigger drive, and offers to move what is already there. Its <strong>Open App
+              Folder</strong> opens the whole folder in File Explorer.</p>
+            <p>Your settings and the app's log are in <code>%APPDATA%\Voice Cloning Workbench</code>. Paste
+              that into the File Explorer address bar to open it.</p>
+          </section>
+
+          <!-- 8 -->
+          <section id="appearance">
+            <h2>8. Language, theme and window</h2>
+            <p>The app is in English or French. Choose under <strong>Options &gt; Language</strong>; the
+              app restarts to switch, now or the next time you start it. The first time, it uses the
+              language Windows is in. In French, the text to read aloud is in French too, and a model that
+              speaks French starts with French chosen. To clone a voice for speaking French, record in
+              French.</p>
+            <p><strong>Help &gt; Theme</strong> offers <strong>Use System Theme</strong>,
+              <strong>Light</strong> and <strong>Dark</strong>. The app remembers your choices, and
+              reopens its window where you last closed it, at the same size. If that was on a monitor that
+              is no longer connected, it opens on one that is.</p>
+          </section>
+
+          <!-- 9 -->
+          <section id="troubleshooting">
+            <h2>9. Troubleshooting</h2>
+            <p>Failures open a message box that says what happened and what to do. If a message mentions
+              the log file, it is <code>%APPDATA%\Voice Cloning Workbench\voiceCloningWorkbench.log</code>.</p>
+
+            <h4>Every model is greyed out</h4>
+            <p>PyTorch is not installed yet. Press <strong>Install PyTorch</strong> in the banner at the top
+              of <strong>2. Choose Model</strong>, then install the models in the order listed.</p>
+
+            <h4>&ldquo;No microphone found&rdquo;</h4>
+            <p>Plug one in and press <strong>Refresh</strong>. In Windows, check that <strong>Settings &gt;
+              Privacy &amp; security &gt; Microphone</strong> allows desktop apps.</p>
+
+            <h4>The level meter stays empty</h4>
+            <p>The wrong microphone is chosen, or it is muted. Press <strong>Check Level</strong> to test
+              it without recording.</p>
+
+            <h4>The GPU is greyed out</h4>
+            <p>PyTorch was installed without CUDA. Press <strong>Install PyTorch</strong> on <strong>2.
+              Choose Model</strong>.</p>
+
+            <h4>&ldquo;The GPU ran out of memory&rdquo;</h4>
+            <p>Close other programs that use the GPU, such as games or other AI tools, or choose the
+              CPU.</p>
+
+            <h4>The install window ends in red</h4>
+            <p>The messages above it say why, often no internet connection. Fix that, then press
+              <strong>Install Model</strong> again.</p>
+
+            <h4>Another model stopped working after an install</h4>
+            <p>Installing a model can replace a library version another one needs. Coqui XTTS-v2 notices:
+              its status says it is not usable yet, and <strong>Install Model</strong> puts back what it
+              needs.</p>
+
+            <h4>The first Train or Speak takes minutes</h4>
+            <p>The model is downloading (1.4 to 3&nbsp;GB). It happens once.</p>
+
+            <h4>The cloned voice sounds unlike you</h4>
+            <p>Record more, in a quiet room, with natural expression, and train again. See
+              <a href="#recording">Tips for a good clone</a>.</p>
+
+            <h4>Windows says the app is unrecognised</h4>
+            <p>The download is not code-signed. Choose <strong>More info</strong>, then <strong>Run
+              anyway</strong>.</p>
+          </section>
+
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ----------------------------------------------------- responsible -->
+  <section class="band alt" id="responsible">
+    <div class="wrap">
+      <div class="bandHead">
+        <h2>Responsible use</h2>
+        <p>A cloned voice can say things its owner never said. That is the whole point, and it is also
+          why the app is built for cloning your own.</p>
+      </div>
+      <div class="cards">
+        <div class="card">
+          <h3>Your own voice, or with consent</h3>
+          <p>Only clone your own voice, or the voice of someone who has agreed to it. The Train Voice tab
+            says so every time you use it.</p>
+        </div>
+        <div class="card">
+          <h3>Nothing leaves your PC</h3>
+          <p>No account, no telemetry. Your recordings, voices and samples are never uploaded: training
+            and speaking run on your own machine.</p>
+        </div>
+        <div class="card">
+          <h3>Only the downloads you ask for</h3>
+          <p>The app downloads PyTorch and a model when you press their Install buttons, and the model's
+            files the first time you use it. Nothing else.</p>
+        </div>
+        <div class="card">
+          <h3>Watermarked where it can be</h3>
+          <p>Everything Chatterbox says carries an inaudible watermark marking it as AI-generated, so it
+            can be recognised as such later.</p>
+        </div>
+        <div class="card">
+          <h3>Mind the model licences</h3>
+          <p>The app is MIT licensed. Coqui XTTS-v2 and both F5-TTS models are for non-commercial use
+            only; Chatterbox is MIT. The app shows each licence before you use it.</p>
+        </div>
+        <div class="card">
+          <h3>Open source</h3>
+          <p>The <a href="https://github.com/Charette-AI-Group/voiceCloningWorkbench">full source</a> is
+            public, so anyone can check what the app does with their voice.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- -------------------------------------------------------- download -->
+  <section class="band" id="download">
+    <div class="wrap">
+      <div class="bandHead">
+        <h2>Download Voice Cloning Workbench 0.9.1</h2>
+        <p>Free, no account, no ads, no telemetry. You do not need Python or anything else installed
+          first.</p>
+      </div>
+
+      <div class="downloadGrid">
+        <div class="downloadCard">
+          <h3>Windows installer</h3>
+          <p><code>voiceCloningWorkbenchSetup-0.9.1.exe</code>, about 42&nbsp;MB. Installs for your user
+            only, so there is no administrator prompt, and adds a Start menu entry.</p>
+          <a class="btn btnPrimary"
+            href="https://github.com/Charette-AI-Group/voiceCloningWorkbench/releases/latest">
+            Download for Windows</a>
+        </div>
+        <div class="downloadCard">
+          <h3>Windows portable</h3>
+          <p><code>VoiceCloningWorkbench-0.9.1-portable.zip</code>, about 61&nbsp;MB. Unzip it somewhere
+            you can write to, not Program Files, and run <code>VoiceCloningWorkbench.exe</code>.</p>
+          <a class="btn btnGhost"
+            href="https://github.com/Charette-AI-Group/voiceCloningWorkbench/releases/latest">
+            Portable zip</a>
+        </div>
+        <div class="downloadCard">
+          <h3>Then, from inside the app</h3>
+          <p>PyTorch and the voice models, with one button each: several gigabytes in all. An NVIDIA
+            graphics card makes training and speaking many times faster; without one, they run on the
+            processor.</p>
+          <a class="btn btnGhost" href="#setup">How setup works</a>
+        </div>
+      </div>
+
+      <p class="fineprint">Both download links open the GitHub release page &mdash; scroll to
+        <strong>Assets</strong> and pick the file. Each build is produced by a
+        <a href="https://github.com/Charette-AI-Group/voiceCloningWorkbench/blob/main/.github/workflows/build.yml">public
+        workflow</a> straight from the source, and checks itself before it is published.</p>
+    </div>
+  </section>
+
+  <!-- ---------------------------------------------------------- donate -->
+  <section class="band alt" id="donate">
+    <div class="wrap donate">
+      <h2>Support this work</h2>
+      <p>Voice Cloning Workbench is free. No ads, no account, no telemetry, and your voice never leaves
+        your computer. That is how a tool that handles something as personal as your voice ought to work,
+        and it is also why tools like it are hard to sustain: there is no data to sell and no subscription
+        to bill, so nothing pays for the work behind them.</p>
+      <p>Most of that work is invisible. The AI models it brings together were never meant to share one
+        installation, and each new release of one can break another: finding an install order that works
+        for all four, testing it, and keeping it working as the libraries move is what makes the app's
+        one-button installs possible. A donation, however small, pays for that attention, and for the
+        next free tool.</p>
+      <p>If the app let you hear yourself say something you never had to record, please consider chipping
+        in.</p>
+      <div class="btnRow">
+        <a class="btn btnPrimary" href="https://www.paypal.com/donate/?hosted_button_id=FEM4WLD7LHY36"
+          target="_blank" rel="noopener">Donate</a>
+      </div>
+      <p class="fineprint">Secure payment through PayPal &mdash; no account required, any amount
+        appreciated. Thank you for supporting independent, privacy-respecting software.</p>
+    </div>
+  </section>
+
+  <!-- ---------------------------------------------------------- footer -->
+  <footer class="siteFooter">
+    <div class="wrap">
+      <div>&copy; 2026 Charette AI Group, LLC &middot; Voice Cloning Workbench 0.9.1 &middot; MIT licensed</div>
+      <div>
+        <a href="https://github.com/Charette-AI-Group/voiceCloningWorkbench">Source</a> &middot;
+        <a href="https://github.com/Charette-AI-Group/voiceCloningWorkbench/releases/latest">Releases</a> &middot;
+        <a href="https://charette-ai-group.github.io/web/">More from Charette AI Group</a>
+      </div>
+    </div>
+  </footer>
+
+</body>
+
+</html>

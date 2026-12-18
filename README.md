@@ -1,5 +1,8 @@
 # Voice Cloning Workbench
 
+**[Website and user manual](https://charette-ai-group.github.io/voiceCloningWorkbench/)** - the
+site lives in [`docs/`](docs/) and is published from there.
+
 A desktop app (PySide6) that clones your voice in four steps, one tab each:
 
 1. **Record Voice** - record yourself for a set number of seconds or minutes, reading the text on screen.
@@ -209,6 +212,27 @@ design:
 
 A test fails if the drawing was changed and the icon not redrawn.
 
+## Website
+
+The website, <https://charette-ai-group.github.io/voiceCloningWorkbench/>, is `docs/index.html`
+and `docs/style.css`: one self-contained page with no frameworks and nothing fetched from
+elsewhere, built on the stylesheet of the sibling CloakClip and FRWB sites with this app's
+raspberry as the accent. GitHub Pages publishes it from `main`, folder `/docs`; `docs/.nojekyll`
+serves the files as they are, so `docs/manual/` stays plain Markdown (the site links to its
+French copy on GitHub). Preview it with `python -m http.server 8732 --directory docs`.
+
+Its pictures in `docs/img/` are the real window, never mock-ups. `tools/makeSiteImages.py`
+drives the app with demo takes, voices and samples in a scratch folder, a stand-in microphone
+and graphics card, and the same calls the recorder and the voice jobs make, so nothing is
+recorded, trained or played and nothing of yours is read or written. Run it again after a
+change to how a tab looks:
+
+```powershell
+.venv\Scripts\python.exe tools/makeSiteImages.py
+```
+
+The version on the page (hero, download, footer) is typed in: change it with each release.
+
 ## Releases and the packaged app
 
 `.github/workflows/build.yml` runs the tests and builds the packaged app on every push; the
@@ -293,7 +317,7 @@ two differ in sections, steps or table rows, when the French names a button diff
 | Services: cloning | `services/cloning/` | Training and speaking (`voiceCloningService`), the voice library, saved choices, and the job thread |
 | Services: samples | `services/samples/` | The spoken samples: `sampleFile` keeps each one's text, voice and description inside its WAV (a `vcwb` JSON chunk for the app, standard INFO tags for File Explorer); `sampleLibraryService` lists, describes and deletes them |
 | Models | `src/voiceCloningWorkBench/models/` | Plain dataclasses: recordings, engine info, hardware, voice profiles, spoken samples |
-| Tools | `tools/`, `installer/` | The icon, the packaged app and its launcher, and the installer; see above |
+| Tools | `tools/`, `installer/` | The icon, the packaged app and its launcher, the installer, and the website's pictures; see above |
 
 Training and speaking run on one long-lived `QThread` (`voiceJobWorker.py`) that keeps the loaded
 model between jobs, so the window never freezes and a model loads once. To add a model, write a
