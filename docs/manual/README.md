@@ -64,6 +64,10 @@ status bar says why.
 Your settings and the app's log stay in `%APPDATA%\Voice Cloning Workbench`. Paste that into the
 File Explorer address bar to open it.
 
+While the app starts, a splash screen shows its version and what it is loading. It closes when the
+window appears: about a second later, or a few seconds the first time after you turn the computer
+on.
+
 The app remembers your choices between sessions, and reopens its window where you last closed it, at the same size, maximized if it was. If that was on a monitor that is no longer connected, it opens on one that is.
 
 ## When something goes wrong

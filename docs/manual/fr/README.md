@@ -65,6 +65,10 @@ sorte, ou situé dans l'un d'eux, est refusé, et la barre d'état explique pour
 Vos réglages et le journal de l'application restent dans `%APPDATA%\Voice Cloning Workbench`.
 Collez ce chemin dans la barre d'adresse de l'Explorateur de fichiers pour l'ouvrir.
 
+Pendant que l'application démarre, un écran de démarrage indique sa version et ce qu'elle charge.
+Il se ferme quand la fenêtre apparaît : environ une seconde plus tard, ou quelques secondes la
+première fois après l'allumage de l'ordinateur.
+
 L'application retient vos choix d'une session à l'autre, et rouvre sa fenêtre là où vous l'avez
 fermée, à la même taille, agrandie si elle l'était. Si c'était sur un écran qui n'est plus branché,
 elle s'ouvre sur un écran qui l'est.

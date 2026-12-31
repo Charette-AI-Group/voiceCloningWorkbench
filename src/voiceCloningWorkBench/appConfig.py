@@ -19,6 +19,9 @@ copyrightHolder = "Charette AI Group, LLC"
 # The repo's own spelling, with a small b: the package is voiceCloningWorkBench.
 repoUrl = "https://github.com/Charette-AI-Group/voiceCloningWorkbench"
 
+# Set this environment variable to 1 to start with no splash screen.
+noSplashEnvVar = "VOICE_CLONING_WORKBENCH_NO_SPLASH"
+
 # Donate button, shared across the Charette AI Group applications so they look
 # like they come from the same place.
 donateUrl = "https://www.paypal.com/donate/?hosted_button_id=FEM4WLD7LHY36"

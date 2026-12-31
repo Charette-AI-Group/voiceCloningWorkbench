@@ -7,6 +7,8 @@ a progress box, and anything that could not move is reported, not dropped.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QProgressDialog, QWidget
 
@@ -18,14 +20,21 @@ from voiceCloningWorkBench.services.translationService import tr
 from voiceCloningWorkBench.ui.dialogs.errorDialog import showError
 
 
-def prepareFolders(parent: QWidget | None = None) -> None:
-    """Carry out pending moves, then point the app at its folders for this session."""
+def prepareFolders(
+    parent: QWidget | None = None, beforeBox: Callable[[], None] = lambda: None
+) -> None:
+    """Carry out pending moves, then point the app at its folders for this session.
+
+    beforeBox is called before anything opens, so the splash can step aside.
+    """
     folderService.followRenamedDefaults()
     moves = folderService.startupMoves()
     if moves:
+        beforeBox()
         for result in runFolderMoves(moves, parent):
             reportMove(result, parent)
     for kind, folder, reason in folderService.applyFolders():
+        beforeBox()
         showError(
             parent,
             tr("File Locations"),

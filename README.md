@@ -212,6 +212,20 @@ design:
 
 A test fails if the drawing was changed and the icon not redrawn.
 
+## Splash screen
+
+`ui/splashScreen.py` puts up a frameless window drawn in code (the icon on its raspberry, the
+name, the tagline, the version, and a line saying what is loading) while the main window is
+imported and built. That takes about 0.7 seconds, and two to three times as long from a cold
+disk, the first time after Windows starts. It is Image Search Workbench's design: its own window
+rather than `QSplashScreen`, which was slow to appear, and `main.py` imports `MainWindow` only
+once the splash is up, since that import is most of a cold start. A test fails if anything
+`main.py` imports at the top brings the window in early.
+
+The splash stays on top, so it steps aside for a box that opens before the window: folders being
+moved, or a folder that cannot be used. Set `VOICE_CLONING_WORKBENCH_NO_SPLASH=1` to start
+without it.
+
 ## Website
 
 The website, <https://charette-ai-group.github.io/voiceCloningWorkbench/>, is `docs/index.html`
@@ -308,7 +322,7 @@ two differ in sections, steps or table rows, when the French names a button diff
 | Entry | `src/voiceCloningWorkBench/main.py` | Logging, `QApplication`, the app's icon and taskbar ID, main window; `--selftest` runs `selftest.py` |
 | Config | `src/voiceCloningWorkBench/appConfig.py` | Paths, recording format, defaults, install commands |
 | Resources | `src/voiceCloningWorkBench/resources/` | Reading passages, `translations/fr.json`, and the app icon (`.ico`, `.png`) drawn by `tools/makeIcons.py` |
-| UI | `src/voiceCloningWorkBench/ui/` | Widgets and dialogs only |
+| UI | `src/voiceCloningWorkBench/ui/` | Widgets and dialogs only; `splashScreen` covers the start |
 | UI: workbench | `ui/workbench/` | The four tabs: `recordView`, `modelView`, `trainView`, `speakView`; `levelPanel` is the Record tab's volume, Check Level and meter; `samplesPanel` is the Test Voice tab's list of samples; `torchBanner` is Choose Model's banner while PyTorch is missing |
 | Services | `src/voiceCloningWorkBench/services/` | Business logic (no Qt widgets); settings, theme, window position, interface language and restart at the top level |
 | Services: recording | `services/recording/` | Microphone capture (recording, or listening only to check the level), the recording volume, playback, WAV helpers, the takes folder; `inputLevel` is the meter's arithmetic |

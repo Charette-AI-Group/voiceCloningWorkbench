@@ -201,6 +201,15 @@ def testAtStartupTheChosenMoveHappensBeforeTheFoldersAreUsed(qtbot, tmp_path) ->
     assert appConfig.recordingsDir == tmp_path / "Takes"
 
 
+def testAtStartupWithNothingToMoveNoBoxIsAnnounced(qtbot) -> None:
+    """The splash steps aside for a box; with none, it must not blink."""
+    announced: list[bool] = []
+
+    folderMoveDialog.prepareFolders(beforeBox=lambda: announced.append(True))
+
+    assert announced == []
+
+
 def testAtStartupTheOldVoicesFolderBecomesClonedVoices(qtbot) -> None:
     old = appConfig.dataRootDir / "Voices"
     (old / "ma-voix").mkdir(parents=True)
@@ -225,8 +234,11 @@ def testAtStartupAMoveThatFailsKeepsTheOldFolder(qtbot, monkeypatch, tmp_path) -
         folderMoveDialog, "showError", lambda parent, title, text: shown.append(text)
     )
 
-    folderMoveDialog.prepareFolders()
+    order: list[str] = []
+    folderMoveDialog.prepareFolders(beforeBox=lambda: order.append(f"{len(shown)} shown"))
 
+    # Told before anything opens, so the splash is out of the way in time.
+    assert order[0] == "0 shown"
     assert shown and "still in" in shown[0]
     assert appConfig.recordingsDir == old
     assert (old / "take.wav").exists()

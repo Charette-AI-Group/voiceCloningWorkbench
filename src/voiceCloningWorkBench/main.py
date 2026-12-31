@@ -1,4 +1,10 @@
-"""Application entry point — wiring only."""
+"""Application entry point — wiring only.
+
+The splash goes up as soon as Qt is ready, and the main window is imported
+after it: that import and building the window are most of the wait, longer
+still from a cold disk. Imported at the top of this file, they would be over
+before `main` could put anything on screen.
+"""
 
 from __future__ import annotations
 
@@ -12,8 +18,8 @@ from PySide6.QtWidgets import QApplication
 
 from voiceCloningWorkBench import appConfig
 from voiceCloningWorkBench.services import restartService, themeService, translationService
-from voiceCloningWorkBench.ui.dialogs.folderMoveDialog import prepareFolders
-from voiceCloningWorkBench.ui.mainWindow import MainWindow
+from voiceCloningWorkBench.services.translationService import tr
+from voiceCloningWorkBench.ui import splashScreen
 
 
 def configureLogging() -> None:
@@ -80,12 +86,22 @@ def main() -> int:
     themeService.applyTheme(themeService.loadTheme())
     # Before any window exists: every label is created in this language.
     translationService.setLanguage(translationService.loadLanguage())
+
+    splash = splashScreen.makeSplash()
+    splashScreen.report(splash, tr("Checking your folders..."))
     # Before anything imports a model library: Hugging Face reads its download
     # folder once, at import. Moves the user chose happen here, with no file open.
-    prepareFolders()
+    from voiceCloningWorkBench.ui.dialogs.folderMoveDialog import prepareFolders
 
+    prepareFolders(beforeBox=lambda: splashScreen.stepAside(splash))
+
+    splashScreen.report(splash, tr("Loading the voice tools..."))
+    from voiceCloningWorkBench.ui.mainWindow import MainWindow
+
+    splashScreen.report(splash, tr("Building the window..."))
     mainWindow = MainWindow()
     mainWindow.show()
+    splashScreen.finish(splash, mainWindow)
 
     exitCode = app.exec()
     if mainWindow.restartRequested:
