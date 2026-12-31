@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from functools import partial
 
-from PySide6.QtGui import QAction, QActionGroup, QCloseEvent, QKeySequence
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QAction, QActionGroup, QCloseEvent, QDesktopServices, QKeySequence
 from PySide6.QtWidgets import QMainWindow, QMessageBox
 
 from voiceCloningWorkBench import appConfig
@@ -193,6 +194,10 @@ class MainWindow(QMainWindow):
         self.manualAction.triggered.connect(self.onHelpManual)
         helpMenu.addAction(self.manualAction)
 
+        self.websiteAction = QAction(tr("App &Website"), self)
+        self.websiteAction.triggered.connect(self.onHelpWebsite)
+        helpMenu.addAction(self.websiteAction)
+
         self.aboutAction = QAction(tr("&About"), self)
         self.aboutAction.triggered.connect(self.onHelpAbout)
         helpMenu.addAction(self.aboutAction)
@@ -300,6 +305,17 @@ class MainWindow(QMainWindow):
             )
             return
         self.showStatus(tr("The manual is open in a window of its own."))
+
+    def onHelpWebsite(self) -> None:
+        if QDesktopServices.openUrl(QUrl(appConfig.siteUrl)):
+            self.showStatus(tr("The app's website is opening in your browser."))
+            return
+        self.showError(
+            tr("App Website"),
+            tr("Could not open your browser. The page is at:\n\n{url}").format(
+                url=appConfig.siteUrl
+            ),
+        )
 
     def closeEvent(self, event: QCloseEvent) -> None:
         if self.jobController.isBusy() and not self.confirmQuitDuringJob():

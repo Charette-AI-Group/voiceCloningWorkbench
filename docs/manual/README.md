@@ -81,6 +81,9 @@ window, or hold Ctrl and press + or -, or turn the mouse wheel. **Normal Size** 
 to the usual size. What you are reading stays in view, and the size you choose is kept for next
 time.
 
+**Help > App Website**, just below, opens the app's website in your browser. The newest version is
+there to download, with a quick start and a shorter manual.
+
 ## When something goes wrong
 
 Failures open a message box that says what happened and what to do. If a message mentions the

@@ -246,6 +246,7 @@ change to how a tab looks:
 ```
 
 The version on the page (hero, download, footer) is typed in: change it with each release.
+**Help > App Website** opens the page in the browser; its address is `siteUrl` in `appConfig.py`.
 The page has a manual section of its own, in English, for people who have not installed the app
 yet, so a change to `docs/manual/` may belong there too.
 

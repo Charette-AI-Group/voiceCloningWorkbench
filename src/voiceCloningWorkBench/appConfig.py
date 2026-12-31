@@ -55,7 +55,7 @@ iconFile = resourcesDir / "voiceCloningWorkBench.ico"
 # Python's icon, not this app's.
 appUserModelId = f"{organizationName}.VoiceCloningWorkbench"
 
-# The product website, docs/index.html, published by GitHub Pages (README, Website).
+# Help > App Website: docs/index.html, published by GitHub Pages (README, Website).
 siteUrl = "https://charette-ai-group.github.io/voiceCloningWorkbench/"
 
 # Help > User Manual: the first page in each language, shown by the app itself

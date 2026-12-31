@@ -77,7 +77,7 @@ def testMenuBarStructure(qtbot) -> None:
     assert any(a.isSeparator() for a in mainWindow.optionsMenu.actions())
 
     helpItems = [a.text() for a in mainWindow.helpMenu.actions() if not a.isSeparator()]
-    assert helpItems == ["&Theme", "User &Manual...", "&About"]
+    assert helpItems == ["&Theme", "User &Manual...", "App &Website", "&About"]
 
 
 def testLanguageMenuOffersEnglishAndFrenchEachInItsOwnLanguage(qtbot) -> None:
@@ -349,6 +349,37 @@ def testAMissingManualLeavesTheReaderAnAddress(qtbot, monkeypatch, tmp_path) -> 
     assert "gone.md" in shown[0]
     assert appConfig.manualUrl in shown[0]
     assert not mainWindow.manualViewer.isVisible()
+
+
+def testTheWebsiteOpensInTheBrowser(qtbot, monkeypatch) -> None:
+    opened: list[str] = []
+    monkeypatch.setattr(
+        "voiceCloningWorkBench.ui.mainWindow.QDesktopServices.openUrl",
+        lambda url: opened.append(url.toString()) or True,
+    )
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+
+    mainWindow.websiteAction.trigger()
+
+    assert opened == [appConfig.siteUrl]
+    assert "website is opening" in mainWindow.statusBar().currentMessage()
+
+
+def testAWebsiteThatCannotBeOpenedIsNamedInADialog(qtbot, monkeypatch) -> None:
+    """So its address can still be copied into a browser by hand."""
+    monkeypatch.setattr(
+        "voiceCloningWorkBench.ui.mainWindow.QDesktopServices.openUrl", lambda url: False
+    )
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+    shown: list[str] = []
+    monkeypatch.setattr(mainWindow, "showError", lambda title, message: shown.append(message))
+
+    mainWindow.websiteAction.trigger()
+
+    assert len(shown) == 1 and appConfig.siteUrl in shown[0]
+    assert "opening" not in mainWindow.statusBar().currentMessage()
 
 
 def testTheAddressGivenForTheManualIsOnTheWebsite() -> None:

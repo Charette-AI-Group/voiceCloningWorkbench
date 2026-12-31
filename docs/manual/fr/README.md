@@ -84,6 +84,10 @@ la fenêtre, ou maintenez Ctrl et appuyez sur + ou -, ou tournez la molette de l
 **Taille normale** (Ctrl+0) revient à la taille habituelle. Ce que vous lisez reste à l'écran, et la
 taille choisie est gardée pour la prochaine fois.
 
+**Aide > Site Web de l'application**, juste en dessous, ouvre le site de l'application dans votre
+navigateur. Vous y trouverez la version la plus récente à télécharger, un guide de démarrage rapide
+et un manuel plus court. Le site est en anglais.
+
 ## En cas de problème
 
 Les échecs ouvrent une boîte de message qui explique ce qui s'est passé et quoi faire. Si un
