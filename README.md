@@ -257,8 +257,8 @@ installer and the portable zip are under the run's **Artifacts**. Pushing a vers
 publishes them as a GitHub Release, with the tag's message as the release notes:
 
 ```powershell
-git tag -a v0.9.0 -m "What changed"
-git push origin v0.9.0
+git tag -a v0.9.2 -m "What changed"
+git push origin v0.9.2
 ```
 
 The tag must match `appConfig.appVersion` (and `pyproject.toml`), or the workflow stops before

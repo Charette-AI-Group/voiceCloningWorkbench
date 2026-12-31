@@ -5,13 +5,13 @@
 # Release with them attached, because release assets never expire and
 # workflow artifacts do:
 #
-#     git tag -a v0.9.0 -m "What changed" && git push origin v0.9.0
+#     git tag -a v0.9.2 -m "What changed" && git push origin v0.9.2
 #
 # The annotated tag's message becomes the release notes (see the release
 # job). git tag deletes lines starting with "#" by default, so for Markdown
 # headings in the notes, tag from a file with --cleanup=whitespace instead:
 #
-#     git tag -a v0.9.0 --cleanup=whitespace -F notes.md && git push origin v0.9.0
+#     git tag -a v0.9.2 --cleanup=whitespace -F notes.md && git push origin v0.9.2
 #
 # What it produces: a folder holding the app with a private copy of Python
 # (tools/buildBundle.py says why it is not PyInstaller), wrapped two ways.

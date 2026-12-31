@@ -15,7 +15,7 @@ from pathlib import Path
 
 
 def versionTuple(version: str) -> tuple[int, int, int, int]:
-    """"0.9.0" -> (0, 9, 0, 0): Windows wants exactly four numbers.
+    """"0.9.2" -> (0, 9, 2, 0): Windows wants exactly four numbers.
 
     Anything after the numbers, as in "1.0.0rc1", is dropped rather than
     refused; the full text still goes into the informational version.

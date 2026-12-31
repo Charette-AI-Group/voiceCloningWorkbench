@@ -9,7 +9,7 @@ from pathlib import Path
 from PySide6.QtCore import QStandardPaths
 
 appName = "Voice Cloning Workbench"
-appVersion = "0.9.1"
+appVersion = "0.9.2"
 organizationName = "Charette-AI-Group"
 
 # Help > About contents
