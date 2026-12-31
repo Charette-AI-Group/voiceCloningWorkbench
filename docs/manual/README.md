@@ -1,6 +1,6 @@
 # Voice Cloning Workbench — user manual
 
-*Ce manuel en français : [fr/README.md](fr/README.md)*
+*[Ce manuel en français](fr/README.md)*
 
 Voice Cloning Workbench makes a copy of your voice with an AI model and lets you hear it say
 anything you type. You work through four tabs, left to right:
@@ -69,6 +69,17 @@ window appears: about a second later, or a few seconds the first time after you 
 on.
 
 The app remembers your choices between sessions, and reopens its window where you last closed it, at the same size, maximized if it was. If that was on a monitor that is no longer connected, it opens on one that is.
+
+## Reading this manual
+
+**Help > User Manual** (or F1) opens this manual in a window of its own, so you can keep it beside
+the app while you work. It needs no internet. Links open the other pages; **Back** returns to where
+you were, and **Contents** to the first page.
+
+To make the text larger or smaller, use **Larger Text** and **Smaller Text** at the top of the
+window, or hold Ctrl and press + or -, or turn the mouse wheel. **Normal Size** (Ctrl+0) goes back
+to the usual size. What you are reading stays in view, and the size you choose is kept for next
+time.
 
 ## When something goes wrong
 

@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from voiceCloningWorkBench import appConfig
+from voiceCloningWorkBench.services.manualService import sectionOf
 
 englishDir = appConfig.manualPath.parent
 frenchDir = appConfig.frenchManualPath.parent
@@ -54,15 +55,9 @@ def outline(text: str) -> dict[str, int]:
     }
 
 
-def headingAnchor(heading: str) -> str:
-    """The anchor GitHub gives a heading: lower case, punctuation gone, hyphens."""
-    kept = re.sub(r"[^\w\- ]", "", heading.strip().lower())
-    return kept.replace(" ", "-")
-
-
 def anchorsIn(text: str) -> set[str]:
     return {
-        headingAnchor(line.lstrip("#"))
+        sectionOf(line.lstrip("#"))
         for line in text.splitlines()
         if line.startswith("#")
     }

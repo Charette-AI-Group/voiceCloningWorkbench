@@ -4,14 +4,7 @@ from __future__ import annotations
 
 from functools import partial
 
-from PySide6.QtCore import QUrl
-from PySide6.QtGui import (
-    QAction,
-    QActionGroup,
-    QCloseEvent,
-    QDesktopServices,
-    QKeySequence,
-)
+from PySide6.QtGui import QAction, QActionGroup, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import QMainWindow, QMessageBox
 
 from voiceCloningWorkBench import appConfig
@@ -24,14 +17,14 @@ from voiceCloningWorkBench.services.cloning.voiceCloningService import VoiceClon
 from voiceCloningWorkBench.services.cloning.voiceJobWorker import VoiceJobController
 from voiceCloningWorkBench.services.cloning.voiceLibraryService import VoiceLibrary
 from voiceCloningWorkBench.services.engines import engineRegistry, installService
-from voiceCloningWorkBench.services.manualService import ManualCopies, manualFor
-from voiceCloningWorkBench.services.manualWorker import ManualWorker
+from voiceCloningWorkBench.services.manualService import manualFor
 from voiceCloningWorkBench.services.recording.audioPlayer import AudioPlayer
 from voiceCloningWorkBench.services.recording.audioRecorder import AudioRecorder
 from voiceCloningWorkBench.services.recording.recordingService import RecordingService
 from voiceCloningWorkBench.services.translationService import tr, trNoop
 from voiceCloningWorkBench.ui.dialogs.aboutDialog import showAbout
 from voiceCloningWorkBench.ui.dialogs.errorDialog import showError
+from voiceCloningWorkBench.ui.dialogs.manualViewer import ManualViewer
 from voiceCloningWorkBench.ui.foldersMenu import FoldersMenu
 from voiceCloningWorkBench.ui.widgets.fullWidthTabWidget import FullWidthTabWidget
 from voiceCloningWorkBench.ui.widgets.reportingView import ReportingView
@@ -71,7 +64,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(appConfig.windowTitle)
         self.resize(appConfig.defaultWindowWidth, appConfig.defaultWindowHeight)
         self.restoreWindowGeometry()
-        self.manualWorker: ManualWorker | None = None
+        self.manualViewer: ManualViewer | None = None
         # Set when closing could not stop a voice job; main() then exits hard.
         self.jobStillRunning = False
         # Set when the user restarts to change language; main() starts the app again.
@@ -291,51 +284,22 @@ class MainWindow(QMainWindow):
         return True
 
     def onHelpManual(self) -> None:
-        """Open the manual, preferring the published copy when there is one.
-
-        Whether it is reachable has to be asked separately: openUrl reports
-        that a browser launched, not that the page loaded. The ask can hang
-        until its timeout, so it happens off this thread. With manualUrl empty
-        - which is how a new app starts - the service answers no immediately
-        and the local copy is used without touching the network.
-        """
-        if self.manualWorker is not None:
+        """Show the manual in the interface language, in a window of its own beside this one."""
+        if self.manualViewer is None:
+            manual = manualFor(translationService.activeLanguage)
+            self.manualViewer = ManualViewer(manual, self)
+        try:
+            self.manualViewer.showManual()
+        except OSError as exc:
+            # Leaving the reader with nothing is worse than making them copy an address.
+            self.showError(
+                tr("User Manual"),
+                tr(
+                    "Could not open the manual: {error}\n\nIt is also on the website:\n{url}"
+                ).format(error=exc, url=appConfig.manualUrl),
+            )
             return
-        self.manualAction.setEnabled(False)
-        self.showStatus(tr("Looking for the manual..."))
-        worker = ManualWorker(parent=self, url=self.currentManual().url)
-        worker.resolved.connect(self.openManual)
-        worker.finished.connect(self.onManualCheckFinished)
-        self.manualWorker = worker
-        worker.start()
-
-    def currentManual(self) -> ManualCopies:
-        """The manual in the language the interface is showing."""
-        return manualFor(translationService.activeLanguage)
-
-    def openManual(self, publishedIsReachable: bool) -> None:
-        manual = self.currentManual()
-        if publishedIsReachable and QDesktopServices.openUrl(QUrl(manual.url)):
-            self.showStatus(tr("The manual is opening in your browser."))
-            return
-        local = manual.path
-        if local.exists() and QDesktopServices.openUrl(QUrl.fromLocalFile(str(local))):
-            self.showStatus(tr("Opening the local copy, {path}").format(path=local))
-            return
-        # Leaving the reader with nothing is worse than making them copy a path.
-        QMessageBox.information(
-            self,
-            tr("User Manual"),
-            tr("Could not open the manual. It is at:\n\n{url}\n\n{path}").format(
-                url=manual.url or tr("(nothing published)"), path=local
-            ),
-        )
-
-    def onManualCheckFinished(self) -> None:
-        if self.manualWorker is not None:
-            self.manualWorker.deleteLater()
-            self.manualWorker = None
-        self.manualAction.setEnabled(True)
+        self.showStatus(tr("The manual is open in a window of its own."))
 
     def closeEvent(self, event: QCloseEvent) -> None:
         if self.jobController.isBusy() and not self.confirmQuitDuringJob():
@@ -350,10 +314,6 @@ class MainWindow(QMainWindow):
             # Keeps what was said so far rather than dropping it.
             self.recorder.stop()
         self.player.stop()
-        if self.manualWorker is not None:
-            # Short, but a thread running into interpreter shutdown turns a
-            # clean exit into a crash.
-            self.manualWorker.wait(int(appConfig.manualTimeoutSeconds * 1000) + 1000)
         self.modelView.waitForDetection()
         # A model download cannot be interrupted; main() ends the process
         # rather than let Qt abort on a thread that is still running.

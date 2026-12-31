@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from PySide6.QtCore import QByteArray, QPoint, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QKeySequence
@@ -14,6 +16,7 @@ from voiceCloningWorkBench.services import (
     windowStateService,
 )
 from voiceCloningWorkBench.services.engines import installService
+from voiceCloningWorkBench.services.manualService import manualFor
 from voiceCloningWorkBench.ui.mainWindow import MainWindow
 
 
@@ -298,16 +301,6 @@ def testAboutOpensTheDialogAndReportsADonation(qtbot, monkeypatch) -> None:
     assert "donation page" in mainWindow.statusBar().currentMessage()
 
 
-def openedUrls(monkeypatch) -> list[str]:
-    """Collect what the app asked the desktop to open, and say it worked."""
-    opened: list[str] = []
-    monkeypatch.setattr(
-        "voiceCloningWorkBench.ui.mainWindow.QDesktopServices.openUrl",
-        lambda url: opened.append(url.toString()) or True,
-    )
-    return opened
-
-
 def testManualHasTheStandardHelpShortcut(qtbot) -> None:
     mainWindow = MainWindow()
     qtbot.addWidget(mainWindow)
@@ -315,88 +308,54 @@ def testManualHasTheStandardHelpShortcut(qtbot) -> None:
     assert mainWindow.manualAction.shortcut() == QKeySequence.StandardKey.HelpContents
 
 
-def testTheStubManualShipsWithTheTemplate() -> None:
-    """Without it the menu item would fail the first time anybody clicked it."""
-    assert appConfig.manualPath.exists()
-    assert appConfig.manualPath.read_text(encoding="utf-8").strip()
-
-
-def testNothingIsPublishedUntilTheAuthorSaysSo() -> None:
-    """A new app has no manual online, so the default must not pretend it has."""
-    assert appConfig.manualUrl == ""
-
-
-def testTheLocalCopyIsOpenedWhenNothingIsPublished(qtbot, monkeypatch) -> None:
+@pytest.mark.parametrize("language", ["en", "fr"])
+def testTheManualOpensInsideTheAppInTheInterfaceLanguage(qtbot, language) -> None:
+    translationService.setLanguage(language)
     mainWindow = MainWindow()
     qtbot.addWidget(mainWindow)
-    opened = openedUrls(monkeypatch)
 
-    mainWindow.openManual(publishedIsReachable=False)
+    mainWindow.manualAction.trigger()
 
-    assert len(opened) == 1
-    assert opened[0].startswith("file:")
-    assert opened[0].endswith("README.md")
-    assert "local copy" in mainWindow.statusBar().currentMessage()
+    viewer = mainWindow.manualViewer
+    assert viewer.isVisible()
+    assert not viewer.isModal()  # the reader follows it while using the app
+    assert viewer.page == manualFor(language)
+    assert viewer.browser.toPlainText().startswith("Voice Cloning Workbench")
+    viewer.close()
 
 
-def testAFrenchWindowOpensTheFrenchManual(qtbot, monkeypatch) -> None:
-    translationService.setLanguage("fr")
+def testAskingForTheManualAgainUsesTheSameWindow(qtbot) -> None:
     mainWindow = MainWindow()
     qtbot.addWidget(mainWindow)
-    opened = openedUrls(monkeypatch)
+    mainWindow.onHelpManual()
+    first = mainWindow.manualViewer
 
-    mainWindow.openManual(publishedIsReachable=False)
+    mainWindow.onHelpManual()
 
-    assert len(opened) == 1
-    assert opened[0].endswith("docs/manual/fr/README.md")
-
-
-def testThePublishedCopyWinsWhenItAnswers(qtbot, monkeypatch) -> None:
-    """Set manualUrl and the behaviour switches, with no other change."""
-    monkeypatch.setattr(appConfig, "manualUrl", "https://example.invalid/manual")
-    mainWindow = MainWindow()
-    qtbot.addWidget(mainWindow)
-    opened = openedUrls(monkeypatch)
-
-    mainWindow.openManual(publishedIsReachable=True)
-
-    assert opened == ["https://example.invalid/manual"]
-    assert "browser" in mainWindow.statusBar().currentMessage()
+    assert mainWindow.manualViewer is first
+    first.close()
 
 
 def testAMissingManualLeavesTheReaderAnAddress(qtbot, monkeypatch, tmp_path) -> None:
-    """Nothing opened, so the path has to be readable somewhere."""
+    """Nothing opened, so where else to find it has to be readable somewhere."""
     monkeypatch.setattr(appConfig, "manualPath", tmp_path / "gone.md")
     mainWindow = MainWindow()
     qtbot.addWidget(mainWindow)
-    openedUrls(monkeypatch)
     shown: list[str] = []
-    monkeypatch.setattr(
-        "voiceCloningWorkBench.ui.mainWindow.QMessageBox.information",
-        lambda parent, title, text: shown.append(text),
-    )
+    monkeypatch.setattr(mainWindow, "showError", lambda title, message: shown.append(message))
 
-    mainWindow.openManual(publishedIsReachable=False)
+    mainWindow.onHelpManual()
 
-    assert shown and "gone.md" in shown[0]
-    assert "nothing published" in shown[0]
+    assert "gone.md" in shown[0]
+    assert appConfig.manualUrl in shown[0]
+    assert not mainWindow.manualViewer.isVisible()
 
 
-def testTheCheckRunsOffTheInterfaceThread(qtbot, monkeypatch) -> None:
-    """A network probe can hang until its timeout; the window must not."""
-    mainWindow = MainWindow()
-    qtbot.addWidget(mainWindow)
-    openedUrls(monkeypatch)
-
-    with qtbot.waitSignal(mainWindow.manualAction.changed, timeout=5000):
-        mainWindow.onHelpManual()
-    # Disabled while the probe is in flight, so it cannot be started twice.
-    assert not mainWindow.manualAction.isEnabled()
-
-    assert mainWindow.manualWorker is not None
-    mainWindow.manualWorker.wait(5000)
-    qtbot.waitUntil(lambda: mainWindow.manualWorker is None, timeout=5000)
-    assert mainWindow.manualAction.isEnabled()
+def testTheAddressGivenForTheManualIsOnTheWebsite() -> None:
+    """The section's id is the address's fragment: renamed on the page, it would miss."""
+    assert appConfig.manualUrl == f"{appConfig.siteUrl}#manual"
+    page = Path(__file__).resolve().parents[2] / "docs" / "index.html"
+    assert 'id="manual"' in page.read_text(encoding="utf-8")
 
 
 def testTheWindowReopensWhereItWasClosed(qtbot) -> None:

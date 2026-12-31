@@ -1,6 +1,6 @@
 # Voice Cloning Workbench — manuel d'utilisation
 
-*This manual in English: [../README.md](../README.md)*
+*[This manual in English](../README.md)*
 
 Voice Cloning Workbench crée une copie de votre voix avec un modèle d'IA et vous la fait entendre
 dire tout ce que vous tapez. Vous travaillez dans quatre onglets, de gauche à droite :
@@ -72,6 +72,17 @@ première fois après l'allumage de l'ordinateur.
 L'application retient vos choix d'une session à l'autre, et rouvre sa fenêtre là où vous l'avez
 fermée, à la même taille, agrandie si elle l'était. Si c'était sur un écran qui n'est plus branché,
 elle s'ouvre sur un écran qui l'est.
+
+## Lire ce manuel
+
+**Aide > Manuel d'utilisation** (ou F1) ouvre ce manuel dans sa propre fenêtre, pour le garder à
+côté de l'application pendant que vous travaillez. Il n'a pas besoin d'Internet. Les liens ouvrent
+les autres pages ; **Retour** ramène là où vous étiez, et **Sommaire** à la première page.
+
+Pour agrandir ou réduire le texte, utilisez **Texte plus grand** et **Texte plus petit** en haut de
+la fenêtre, ou maintenez Ctrl et appuyez sur + ou -, ou tournez la molette de la souris.
+**Taille normale** (Ctrl+0) revient à la taille habituelle. Ce que vous lisez reste à l'écran, et la
+taille choisie est gardée pour la prochaine fois.
 
 ## En cas de problème
 

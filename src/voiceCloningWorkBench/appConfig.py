@@ -55,26 +55,19 @@ iconFile = resourcesDir / "voiceCloningWorkBench.ico"
 # Python's icon, not this app's.
 appUserModelId = f"{organizationName}.VoiceCloningWorkbench"
 
-# Help > User Manual. The copy in the checkout is what a new app has, and it is
-# enough: the menu item works from the first run rather than being a promise.
+# The product website, docs/index.html, published by GitHub Pages (README, Website).
+siteUrl = "https://charette-ai-group.github.io/voiceCloningWorkbench/"
+
+# Help > User Manual: the first page in each language, shown by the app itself
+# (ui/dialogs/manualViewer.py), so it needs no internet.
 manualPath = appRoot / "docs" / "manual" / "README.md"
-# Publishing is opt-in. Set this once the manual is pushed somewhere that
-# renders markdown - GitHub shows screenshots that a local .md opened in an
-# editor does not - and the published copy becomes the preferred one, with the
-# local copy as the offline fallback. Left empty it stays local and no network
-# request is made at all, which is the honest default: a new app has nothing
-# published yet, and deriving a URL from repoUrl would hand most apps an
-# address that 404s and a wait to discover it.
-#     manualUrl = f"{repoUrl}/blob/main/docs/manual/README.md"
-manualUrl = ""
-# The French manual, opened when the interface is in French. Its published
-# copy is opt-in the same way, and with none the local French copy is used
-# rather than the English one online.
-#     frenchManualUrl = f"{repoUrl}/blob/main/docs/manual/fr/README.md"
 frenchManualPath = appRoot / "docs" / "manual" / "fr" / "README.md"
-frenchManualUrl = ""
-# How long to wait for the published copy before falling back to the local one.
-manualTimeoutSeconds = 3.0
+# The website's manual, in English only: the address given if the copy above cannot be read.
+manualUrl = f"{siteUrl}#manual"
+# The manual's text size in points, and the smallest and largest the reader can
+# choose. The app's own labels are 9 pt: fine to glance at, small to read pages in.
+manualTextSize = 13
+manualTextSizeRange = (9, 28)
 
 appDataDir = Path(os.environ.get("APPDATA", str(Path.home()))) / appName
 settingsFile = appDataDir / "settings.ini"

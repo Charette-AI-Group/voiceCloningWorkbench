@@ -246,6 +246,8 @@ change to how a tab looks:
 ```
 
 The version on the page (hero, download, footer) is typed in: change it with each release.
+The page has a manual section of its own, in English, for people who have not installed the app
+yet, so a change to `docs/manual/` may belong there too.
 
 ## Releases and the packaged app
 
@@ -308,12 +310,24 @@ the code no longer uses, or when a label, button or message is given English tha
 Qt's own text (Yes and No on message boxes, the copy and paste menu) comes from the French
 translations that ship with PySide6.
 
-The user manual is in `docs/manual/` and its French copy in `docs/manual/fr/`, page for page;
-**Help > User Manual** opens the one in the interface language. When you change an English
-page, change its French page too: `tests/testServices/testManualTranslation.py` fails when the
-two differ in sections, steps or table rows, when the French names a button differently from
-`fr.json`, or when a link is broken. To publish the manuals, set `manualUrl` and
-`frenchManualUrl` in `appConfig.py`.
+The user manual is in `docs/manual/` and its French copy in `docs/manual/fr/`, page for page.
+When you change an English page, change its French page too:
+`tests/testServices/testManualTranslation.py` fails when the two differ in sections, steps or
+table rows, when the French names a button differently from `fr.json`, or when a link is broken.
+
+**Help > User Manual** shows the manual in the interface language in a window of the app's own,
+`ui/dialogs/manualViewer.py`, drawn from the Markdown on this disk: no browser, no internet. It
+follows Image Search Workbench's, and adds **Back** and **Contents**, since this manual is several
+pages. Links between pages open in it, at a heading when they name one the way GitHub does
+(`#setting-the-volume`; `services/manualService.py`), and links to anywhere else open in the
+browser. The website's address (`manualUrl` in `appConfig.py`) is given only if the copy on disk
+cannot be read.
+
+Text starts at `appConfig.manualTextSize` (13 pt, against the app's 9 pt). **Smaller Text** and
+**Larger Text** (Ctrl+- and Ctrl++, or Ctrl and the wheel) change it by a point within
+`manualTextSizeRange`, keeping the paragraph at the top of the view there, and
+`services/manualTextSize.py` remembers it under `manual/textSize`. Qt gives links the theme's
+colour when a page is loaded, so a change of theme loads the page again.
 
 ## Structure
 

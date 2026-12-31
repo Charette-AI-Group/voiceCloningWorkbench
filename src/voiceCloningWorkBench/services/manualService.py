@@ -1,75 +1,29 @@
-"""Choosing between the published manual and the copy on this disk.
+"""The user manual on this disk: which copy to open, and its pages and sections.
 
-QDesktopServices.openUrl reports whether a browser *launched*, not whether the
-page loaded. Without a check of its own, a machine with no network would be
-handed a browser error page instead of the copy sitting in its own checkout.
+A page is a Markdown file. A section is named the way GitHub names a heading's
+anchor, "Setting the volume" being setting-the-volume, so the manual's links
+work on GitHub and in the app alike.
 """
 
 from __future__ import annotations
 
-import logging
-import urllib.request
-from dataclasses import dataclass
+import re
 from pathlib import Path
 
 from voiceCloningWorkBench import appConfig
 from voiceCloningWorkBench.services.translationService import frenchCode
 
-logger = logging.getLogger(__name__)
+
+def manualFor(language: str) -> Path:
+    """The manual's first page in the interface language."""
+    return appConfig.frenchManualPath if language == frenchCode else appConfig.manualPath
 
 
-@dataclass(frozen=True)
-class ManualCopies:
-    """Where one language's manual is: published (empty when it is not) and on disk."""
-
-    url: str
-    path: Path
+def readPage(page: Path) -> str:
+    """A page's Markdown; raises OSError if it cannot be read."""
+    return page.read_text(encoding="utf-8")
 
 
-def manualFor(language: str) -> ManualCopies:
-    """The manual in the interface language, so a French window opens a French manual.
-
-    Each language is published separately: a French reader with no French copy
-    online gets the French copy on disk, not the English one online.
-    """
-    if language == frenchCode:
-        return ManualCopies(appConfig.frenchManualUrl, appConfig.frenchManualPath)
-    return ManualCopies(appConfig.manualUrl, appConfig.manualPath)
-
-
-class ManualService:
-    """Asks the published manual whether it is there."""
-
-    def __init__(self, opener=urllib.request.urlopen) -> None:
-        self.opener = opener
-
-    def isOnlineCopyAvailable(self, url: str | None = None) -> bool:
-        """True when the published manual answers within the timeout.
-
-        A HEAD request, so nothing is downloaded to answer the question. Any
-        network failure is a negative rather than an error: the point is only
-        to choose between two copies, and the local one is always a fine
-        answer.
-        """
-        target = url if url is not None else appConfig.manualUrl
-        if not target:
-            # Nothing published, which is where every app starts. Asking the
-            # network about an address that does not exist can only cost a
-            # wait and answer no.
-            return False
-        try:
-            # Built inside the try: Request() itself rejects a URL with no
-            # scheme, and this runs on a worker thread where an escaping
-            # exception is a crash rather than a fallback.
-            request = urllib.request.Request(target, method="HEAD")
-            with self.opener(request, timeout=appConfig.manualTimeoutSeconds) as reply:
-                # Some openers answer without a status; treat that as success.
-                status = getattr(reply, "status", 200) or 200
-                reachable = 200 <= status < 400
-        except (OSError, ValueError) as exc:
-            # URLError and HTTPError are both OSError; a malformed URL is a
-            # ValueError. Either way the answer is the same.
-            logger.info("Published manual not reachable: %s", exc)
-            return False
-        logger.info("Published manual answered %s", status)
-        return reachable
+def sectionOf(heading: str) -> str:
+    """GitHub's anchor for a heading: lower case, punctuation dropped, spaces to hyphens."""
+    return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
